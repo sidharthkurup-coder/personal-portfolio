@@ -13,152 +13,93 @@ import {
 } from "lucide-react";
 import { profile } from "./data/profile";
 import { acoustics } from "./utils/acoustics";
+import CinemaAtmosphere from "./components/CinemaAtmosphere";
+import SwarmCanvas from "./components/SwarmCanvas";
+import {
+  ChapterRail,
+  ChessMatrixCard,
+  KineticChars,
+  Magnetic,
+  ScrambleText,
+  SpotlightCard,
+} from "./components/CinemaPrimitives";
 
 gsap.registerPlugin(ScrollTrigger);
 
-/**
- * Architectural 3D-tilting spotlight surface with cursor-tracking crimson/white border highlight
- * and subtle stereo-panned ceramic hover acoustics.
- */
-function SpotlightCard({ children, className = "", tilt = true }) {
-  const cardRef = useRef(null);
-
-  const handleMouseMove = (e) => {
-    const el = cardRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    el.style.setProperty("--mx", `${x}px`);
-    el.style.setProperty("--my", `${y}px`);
-
-    if (tilt && window.matchMedia("(pointer: fine)").matches) {
-      const rx = ((y / rect.height) - 0.5) * -5;
-      const ry = ((x / rect.width) - 0.5) * 5;
-      gsap.to(el, {
-        rotateX: rx,
-        rotateY: ry,
-        transformPerspective: 950,
-        duration: 0.42,
-        ease: "power2.out",
-        overwrite: "auto",
-      });
-    }
-  };
-
-  const handleMouseEnter = (e) => {
-    const pan =
-      typeof window !== "undefined"
-        ? (e.clientX / window.innerWidth - 0.5) * 0.65
-        : 0;
-    acoustics.playHover(pan);
-  };
-
-  const handleMouseLeave = () => {
-    const el = cardRef.current;
-    if (!el || !tilt) return;
-    gsap.to(el, {
-      rotateX: 0,
-      rotateY: 0,
-      duration: 0.65,
-      ease: "power3.out",
-      overwrite: "auto",
-    });
-  };
-
-  return (
-    <div
-      ref={cardRef}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      className={`group relative rounded-xl border border-white/[0.07] bg-[#0A0A0A]/92 will-change-transform transition-colors duration-500 hover:border-white/[0.15] ${className}`}
-      style={{
-        "--mx": "50%",
-        "--my": "50%",
-      }}
-    >
-      {/* Cursor-tracking radial crimson & silver border highlight */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -inset-px rounded-xl opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-        style={{
-          background:
-            "radial-gradient(360px circle at var(--mx) var(--my), rgba(220, 38, 38, 0.34), rgba(255, 255, 255, 0.1) 42%, transparent 72%)",
-          mask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
-          maskComposite: "exclude",
-          WebkitMask:
-            "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
-          WebkitMaskComposite: "xor",
-          padding: "1px",
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-xl opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-        style={{
-          background:
-            "radial-gradient(420px circle at var(--mx) var(--my), rgba(255, 255, 255, 0.045), transparent 65%)",
-        }}
-      />
-      <div className="relative z-10 h-full">{children}</div>
-    </div>
-  );
-}
-
-/**
- * Helper to split text into individually animatable kinetic characters inside masked slots.
- */
-function KineticChars({ text, className = "" }) {
-  return (
-    <>
-      {text.split("").map((ch, idx) => (
-        <span
-          key={`${ch}-${idx}`}
-          className="inline-block overflow-hidden align-bottom"
-        >
-          <span
-            className={`hero-char inline-block will-change-transform ${className}`}
-          >
-            {ch === " " ? "\u00A0" : ch}
-          </span>
-        </span>
-      ))}
-    </>
-  );
-}
-
 export default function App() {
   const rootRef = useRef(null);
+  const lenisRef = useRef(null);
+  const domainsScrollTriggerRef = useRef(null);
   const progressBarRef = useRef(null);
   const cursorRingRef = useRef(null);
   const cursorDotRef = useRef(null);
+  const cursorLabelRef = useRef(null);
   const marqueeTopRef = useRef(null);
   const marqueeBottomRef = useRef(null);
+  const marqueeTopHoverRef = useRef(false);
+  const marqueeBotHoverRef = useRef(false);
   const domainsTrackRef = useRef(null);
   const domainsProgressRef = useRef(null);
+  const flagshipCardRef = useRef(null);
+  const watermarkRef = useRef(null);
+
+  const sceneRef = useRef({
+    progress: 0,
+    velocity: 0,
+    chapter: 0,
+    pointerX: 0,
+    pointerY: 0,
+    pointerActive: false,
+  });
 
   const [audioOn, setAudioOn] = useState(false);
   const [copied, setCopied] = useState(false);
   const [lightboxItem, setLightboxItem] = useState(null);
   const [activeDomainIdx, setActiveDomainIdx] = useState(1);
+  const [activeChapter, setActiveChapter] = useState(0);
+  const [activeBioIdx, setActiveBioIdx] = useState(0);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   const manifestoLeadWords =
     "I don't want to simply witness the future of technology. I want to be among those who".split(
       " "
     );
   const manifestoEndPhrase = "build it.";
+  const headlineWords = profile.hero.headline.split(" ");
 
   const handleToggleAudio = () => {
     const next = acoustics.toggle();
     setAudioOn(next);
   };
 
-  const handleCopyEmail = async () => {
+  const handleJumpToChapter = (idx) => {
+    const el = rootRef.current?.querySelector(`[data-chapter="${idx}"]`);
+    if (!el) return;
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(el, { duration: 1.15 });
+    } else {
+      el.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
+  const handleJumpToDomain = (idx) => {
+    const st = domainsScrollTriggerRef.current;
+    const total = profile.domains.categories.length;
+    if (!st || total <= 1) return;
     acoustics.playClick();
+    const targetScroll = st.start + (st.end - st.start) * (idx / (total - 1));
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(targetScroll, { duration: 0.9 });
+    } else {
+      window.scrollTo({ top: targetScroll, behavior: "smooth" });
+    }
+  };
+
+  const handleCopyEmail = async () => {
     try {
       await navigator.clipboard.writeText(profile.correspondence.email);
       setCopied(true);
+      acoustics.playCopySuccess();
       setTimeout(() => setCopied(false), 2400);
     } catch {
       const input = document.createElement("input");
@@ -168,7 +109,42 @@ export default function App() {
       document.execCommand("copy");
       document.body.removeChild(input);
       setCopied(true);
+      acoustics.playCopySuccess();
       setTimeout(() => setCopied(false), 2400);
+    }
+  };
+
+  const handleFlagshipMove = (e) => {
+    const card = flagshipCardRef.current;
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    card.style.setProperty("--vx", `${x}px`);
+    card.style.setProperty("--vy", `${y}px`);
+
+    if (watermarkRef.current && window.matchMedia("(pointer: fine)").matches) {
+      const nx = (x / rect.width - 0.5) * 2;
+      const ny = (y / rect.height - 0.5) * 2;
+      gsap.to(watermarkRef.current, {
+        x: nx * -18,
+        y: ny * -12,
+        duration: 0.75,
+        ease: "power3.out",
+        overwrite: "auto",
+      });
+    }
+  };
+
+  const handleFlagshipLeave = () => {
+    if (watermarkRef.current) {
+      gsap.to(watermarkRef.current, {
+        x: 0,
+        y: 0,
+        duration: 0.9,
+        ease: "power3.out",
+        overwrite: "auto",
+      });
     }
   };
 
@@ -184,26 +160,62 @@ export default function App() {
   }, [lightboxItem]);
 
   useEffect(() => {
+    let mounted = true;
     const prefersReducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
     const isFinePointer = window.matchMedia("(pointer: fine)").matches;
 
-    // 1. Lenis Smooth Scroll synced directly to GSAP ticker + silk rotary scroll detents
+    // 1. Lenis Smooth Scroll synced directly to GSAP ticker
     const lenis = new Lenis({
-      lerp: 0.08,
+      lerp: 0.085,
       smoothWheel: true,
+      syncTouch: false,
     });
+    lenisRef.current = lenis;
 
     let lastDetentScroll = 0;
     let scrollVelocity = 0;
     let smoothedSkew = 0;
+    let lastScrolledState = false;
+    let currentChapter = 0;
+    let manifestoClimaxFired = false;
+    let vaultUnlockFired = false;
+    let finaleResolveFired = false;
 
-    lenis.on("scroll", ({ scroll, velocity }) => {
+    lenis.on("scroll", ({ scroll, velocity, limit }) => {
       ScrollTrigger.update();
       scrollVelocity = velocity;
+      sceneRef.current.velocity = velocity;
+      sceneRef.current.progress = limit > 0 ? scroll / limit : 0;
+      acoustics.setScrollEnergy(velocity);
 
-      // Refined rotary scroll detent every 240px of travel
+      const scrolled = scroll > 60;
+      if (scrolled !== lastScrolledState) {
+        lastScrolledState = scrolled;
+        setIsScrolled(scrolled);
+      }
+
+      // Pin-proof active chapter detection from live visual bounds
+      const sections = rootRef.current?.querySelectorAll("[data-chapter]");
+      if (sections?.length) {
+        const probeY = window.innerHeight * 0.44;
+        let detected = 0;
+        sections.forEach((sec) => {
+          const rect = sec.getBoundingClientRect();
+          if (rect.top <= probeY) {
+            detected = Number(sec.getAttribute("data-chapter")) || 0;
+          }
+        });
+        if (detected !== currentChapter) {
+          currentChapter = detected;
+          sceneRef.current.chapter = detected;
+          setActiveChapter(detected);
+          acoustics.setChapter(detected);
+          acoustics.playChapterTransition(detected);
+        }
+      }
+
       if (Math.abs(scroll - lastDetentScroll) >= 240) {
         lastDetentScroll = scroll;
         acoustics.playScrollTick(velocity);
@@ -219,6 +231,7 @@ export default function App() {
 
       if (!prefersReducedMotion) {
         scrollVelocity *= 0.92;
+        sceneRef.current.velocity *= 0.94;
         const clampedVel = Math.min(Math.max(scrollVelocity * 0.16, -6), 6);
         smoothedSkew += (clampedVel * 1.15 - smoothedSkew) * 0.12;
 
@@ -226,10 +239,13 @@ export default function App() {
           const el = marqueeTopRef.current;
           const half = el.scrollWidth / 2;
           if (half > 0) {
-            marqueeTopX -= 0.78 + Math.abs(clampedVel) * 0.62;
+            const speedMul = marqueeTopHoverRef.current ? 0.18 : 1.0;
+            marqueeTopX -= (0.82 + Math.abs(clampedVel) * 0.65) * speedMul;
             if (marqueeTopX <= -half) marqueeTopX += half;
             if (marqueeTopX > 0) marqueeTopX -= half;
-            el.style.transform = `translate3d(${marqueeTopX}px, 0, 0) skewX(${(-smoothedSkew * 0.9).toFixed(2)}deg)`;
+            el.style.transform = `translate3d(${marqueeTopX}px, 0, 0) skewX(${(
+              -smoothedSkew * 0.92
+            ).toFixed(2)}deg)`;
           }
         }
 
@@ -237,10 +253,13 @@ export default function App() {
           const el = marqueeBottomRef.current;
           const half = el.scrollWidth / 2;
           if (half > 0) {
-            marqueeBotX += 0.62 + Math.abs(clampedVel) * 0.52;
+            const speedMul = marqueeBotHoverRef.current ? 0.18 : 1.0;
+            marqueeBotX += (0.64 + Math.abs(clampedVel) * 0.56) * speedMul;
             if (marqueeBotX >= 0) marqueeBotX -= half;
             if (marqueeBotX < -half) marqueeBotX += half;
-            el.style.transform = `translate3d(${marqueeBotX}px, 0, 0) skewX(${(smoothedSkew * 0.9).toFixed(2)}deg)`;
+            el.style.transform = `translate3d(${marqueeBotX}px, 0, 0) skewX(${(
+              smoothedSkew * 0.92
+            ).toFixed(2)}deg)`;
           }
         }
       }
@@ -248,11 +267,13 @@ export default function App() {
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
-    // 2. Desktop precision reticle cursor + hero 3D mouse depth parallax (UNCHANGED)
+    // 2. Adaptive Precision Reticle Cursor + Hero Multi-Plane Depth Parallax (pointer:fine only)
     let removePointerListeners = () => {};
     if (!prefersReducedMotion && isFinePointer) {
       const ring = cursorRingRef.current;
       const dot = cursorDotRef.current;
+      const labelEl = cursorLabelRef.current;
+
       const xRing = ring
         ? gsap.quickTo(ring, "x", { duration: 0.24, ease: "power3.out" })
         : null;
@@ -275,13 +296,23 @@ export default function App() {
         ? gsap.quickTo(heroStage, "y", { duration: 0.9, ease: "power3.out" })
         : null;
       const xCopy = heroCopy
-        ? gsap.quickTo(heroCopy, "x", { duration: 0.9, ease: "power3.out" })
+        ? gsap.quickTo(heroCopy, "x", { duration: 0.85, ease: "power3.out" })
         : null;
       const yCopy = heroCopy
-        ? gsap.quickTo(heroCopy, "y", { duration: 0.9, ease: "power3.out" })
+        ? gsap.quickTo(heroCopy, "y", { duration: 0.85, ease: "power3.out" })
+        : null;
+      const rxCopy = heroCopy
+        ? gsap.quickTo(heroCopy, "rotateX", { duration: 0.9, ease: "power3.out" })
+        : null;
+      const ryCopy = heroCopy
+        ? gsap.quickTo(heroCopy, "rotateY", { duration: 0.9, ease: "power3.out" })
         : null;
 
       const onMove = (e) => {
+        sceneRef.current.pointerX = e.clientX;
+        sceneRef.current.pointerY = e.clientY;
+        sceneRef.current.pointerActive = true;
+
         if (ring && dot) {
           ring.style.opacity = "1";
           dot.style.opacity = "1";
@@ -292,23 +323,63 @@ export default function App() {
         }
         const nx = (e.clientX / window.innerWidth - 0.5) * 2;
         const ny = (e.clientY / window.innerHeight - 0.5) * 2;
-        xStage?.(nx * -14);
-        yStage?.(ny * -9);
-        xCopy?.(nx * 7);
-        yCopy?.(ny * 4);
+        xStage?.(nx * -18);
+        yStage?.(ny * -11);
+        xCopy?.(nx * 9);
+        yCopy?.(ny * 5);
+        rxCopy?.(ny * -2.2);
+        ryCopy?.(nx * 2.6);
       };
 
       const onOver = (e) => {
-        if (!ring) return;
+        if (!ring || !labelEl) return;
+        const labeled = e.target?.closest("[data-cursor]");
         const interactive = e.target?.closest("a, button, [role='button']");
-        gsap.to(ring, {
-          scale: interactive ? 1.65 : 1,
-          borderColor: interactive
-            ? "rgba(220, 38, 38, 0.75)"
-            : "rgba(245, 245, 247, 0.28)",
-          duration: 0.25,
-          ease: "power2.out",
-        });
+        const customText = labeled?.getAttribute("data-cursor") || "";
+
+        if (customText) {
+          labelEl.textContent = customText;
+          gsap.to(ring, {
+            width: 68,
+            height: 28,
+            borderRadius: 999,
+            borderColor: "rgba(220, 38, 38, 0.85)",
+            backgroundColor: "rgba(10, 10, 10, 0.82)",
+            scale: 1,
+            duration: 0.25,
+            ease: "power2.out",
+          });
+          gsap.to(labelEl, { opacity: 1, duration: 0.18 });
+          if (dot) gsap.to(dot, { opacity: 0, duration: 0.15 });
+        } else if (interactive) {
+          labelEl.textContent = "";
+          gsap.to(ring, {
+            width: 44,
+            height: 44,
+            borderRadius: 999,
+            borderColor: "rgba(220, 38, 38, 0.72)",
+            backgroundColor: "rgba(220, 38, 38, 0.04)",
+            scale: 1,
+            duration: 0.25,
+            ease: "power2.out",
+          });
+          gsap.to(labelEl, { opacity: 0, duration: 0.12 });
+          if (dot) gsap.to(dot, { opacity: 1, duration: 0.15 });
+        } else {
+          labelEl.textContent = "";
+          gsap.to(ring, {
+            width: 28,
+            height: 28,
+            borderRadius: 999,
+            borderColor: "rgba(245, 245, 247, 0.28)",
+            backgroundColor: "rgba(0, 0, 0, 0)",
+            scale: 1,
+            duration: 0.28,
+            ease: "power2.out",
+          });
+          gsap.to(labelEl, { opacity: 0, duration: 0.12 });
+          if (dot) gsap.to(dot, { opacity: 1, duration: 0.15 });
+        }
       };
 
       window.addEventListener("pointermove", onMove, { passive: true });
@@ -319,7 +390,7 @@ export default function App() {
       };
     }
 
-    // 3. Complete Cinema GSAP Choreography
+    // 3. Award-Winning Cinema GSAP Choreography Across All 7 Chapters
     const mm = gsap.matchMedia();
     const ctx = gsap.context(() => {
       // Top 1px crimson reading-progress hairline
@@ -338,10 +409,21 @@ export default function App() {
 
       if (prefersReducedMotion) {
         gsap.set(
-          [".shutter-top", ".shutter-bottom", ".shutter-flash"],
+          [
+            ".shutter-top",
+            ".shutter-bottom",
+            ".shutter-flash",
+            ".vault-door-left",
+            ".vault-door-right",
+            ".vault-seam",
+          ],
           { display: "none" }
         );
-        gsap.set([".manifesto-word", ".bio-word"], { color: "#F5F5F7", y: 0 });
+        gsap.set([".manifesto-word", ".bio-word"], {
+          color: "#F5F5F7",
+          y: 0,
+          filter: "none",
+        });
         gsap.set(
           [
             ".manifesto-underline",
@@ -349,14 +431,17 @@ export default function App() {
             ".chapter-rule",
             ".finale-underline",
             ".edu-meter",
+            ".flagship-laser",
           ],
           { scaleX: 1, scaleY: 1 }
         );
+        gsap.set(".badminton-arc-path", { strokeDashoffset: 0 });
         return;
       }
 
       // ================================================================
-      // CHAPTER 01 — MULTI-STAGE CINEMA APERTURE ENTRANCE (100% UNCHANGED)
+      // CHAPTER 01 — MULTI-STAGE ANAMORPHIC APERTURE & RACK-FOCUS HERO
+      // (Resting look preserved; animation elevated several folds!)
       // ================================================================
       const introTl = gsap.timeline({
         defaults: { ease: "expo.out" },
@@ -366,23 +451,23 @@ export default function App() {
         .fromTo(
           ".shutter-flash",
           { scaleX: 0, opacity: 1 },
-          { scaleX: 1, opacity: 1, duration: 0.45, ease: "power4.inOut" },
+          { scaleX: 1, opacity: 1, duration: 0.42, ease: "power4.inOut" },
           0
         )
         .to(
           ".shutter-flash",
-          { opacity: 0, duration: 0.35, ease: "power2.out" },
-          0.42
+          { opacity: 0, duration: 0.36, ease: "power2.out" },
+          0.4
         )
         .to(
           ".shutter-top",
           { yPercent: -102, duration: 1.05, ease: "expo.inOut" },
-          0.26
+          0.22
         )
         .to(
           ".shutter-bottom",
           { yPercent: 102, duration: 1.05, ease: "expo.inOut" },
-          0.26
+          0.22
         )
         .set([".shutter-top", ".shutter-bottom", ".shutter-flash"], {
           display: "none",
@@ -390,84 +475,104 @@ export default function App() {
         .fromTo(
           ".hero-portrait-aperture",
           {
-            clipPath: "inset(14% 0% 14% 26%)",
+            clipPath: "inset(16% 0% 16% 24%)",
             opacity: 0,
           },
           {
             clipPath: "inset(0% 0% 0% 0%)",
             opacity: 1,
-            duration: 1.55,
+            duration: 1.5,
             ease: "expo.out",
           },
-          0.32
+          0.28
         )
+        // True Optical Rack-Focus on Portrait
         .fromTo(
           ".hero-portrait-img",
           {
-            scale: 1.16,
-            filter: "brightness(0.18) contrast(1.28)",
+            scale: 1.22,
+            filter: "blur(14px) brightness(0.14) contrast(1.38)",
           },
           {
             scale: 1,
-            filter: "brightness(1.04) contrast(1.06)",
-            duration: 1.75,
+            filter: "blur(0px) brightness(1.04) contrast(1.06)",
+            duration: 1.85,
             ease: "expo.out",
           },
-          0.32
+          0.28
         )
         .fromTo(
           ".hero-eyebrow",
-          { clipPath: "inset(0 100% 0 0)", opacity: 0, x: -12 },
-          {
-            clipPath: "inset(0 0% 0 0)",
-            opacity: 1,
-            x: 0,
-            duration: 0.9,
-            ease: "power4.out",
-          },
-          0.62
+          { opacity: 0, x: -14 },
+          { opacity: 1, x: 0, duration: 0.8, ease: "power4.out" },
+          0.54
         )
+        // 3D Kinetic Character Entrance with optical defocus-to-sharp
         .fromTo(
           ".hero-char",
           {
-            yPercent: 120,
-            rotateX: -45,
+            yPercent: 125,
+            rotateX: -65,
             opacity: 0,
+            filter: "blur(6px)",
             transformOrigin: "50% 100%",
           },
           {
             yPercent: 0,
             rotateX: 0,
             opacity: 1,
-            duration: 1.05,
-            stagger: 0.024,
+            filter: "blur(0px)",
+            duration: 1.1,
+            stagger: 0.022,
             ease: "power4.out",
           },
-          0.72
+          0.66
+        )
+        // Breathing letter-spacing settle on desktop Hero title
+        .fromTo(
+          ".hero-h1-desktop",
+          { letterSpacing: "0.04em" },
+          { letterSpacing: "-0.03em", duration: 1.55, ease: "expo.out" },
+          0.68
         )
         .fromTo(
           ".hero-crimson-rule",
           { scaleX: 0 },
-          { scaleX: 1, duration: 0.85, ease: "expo.out" },
-          1.08
+          { scaleX: 1, duration: 0.9, ease: "expo.out" },
+          1.05
         )
+        // Word-staggered Headline
         .fromTo(
-          ".hero-fade",
-          { y: 22, opacity: 0 },
+          ".hero-head-word",
+          { y: 18, opacity: 0, filter: "blur(3px)" },
           {
             y: 0,
             opacity: 1,
-            duration: 0.9,
-            stagger: 0.1,
+            filter: "blur(0px)",
+            duration: 0.78,
+            stagger: 0.038,
             ease: "power4.out",
           },
           1.12
+        )
+        // Tracking-expanded Tagline
+        .fromTo(
+          ".hero-tagline",
+          { y: 16, opacity: 0, letterSpacing: "0.34em" },
+          {
+            y: 0,
+            opacity: 1,
+            letterSpacing: "0.26em",
+            duration: 0.95,
+            ease: "expo.out",
+          },
+          1.26
         )
         .fromTo(
           ".hero-scroll-cue",
           { opacity: 0, y: 12 },
           { opacity: 1, y: 0, duration: 0.8, ease: "power3.out" },
-          1.45
+          1.48
         );
 
       gsap.to(".hero-portrait-breathe", {
@@ -476,15 +581,16 @@ export default function App() {
         repeat: -1,
         yoyo: true,
         ease: "sine.inOut",
-        delay: 2.0,
+        delay: 2.1,
       });
 
+      // Cinematic 3D Camera-Push Scroll Handoff separating layers by depth
       const heroHandoff = gsap.timeline({
         scrollTrigger: {
           trigger: ".chapter-hero",
           start: "top top",
           end: "bottom top",
-          scrub: 1.0,
+          scrub: 0.95,
         },
       });
 
@@ -492,151 +598,156 @@ export default function App() {
         .to(
           ".hero-portrait-handoff",
           {
-            scale: 0.92,
-            yPercent: -8,
+            scale: 0.88,
+            yPercent: -10,
+            filter: "blur(8px)",
             opacity: 0,
             ease: "none",
           },
           0
         )
-        .to(
-          ".hero-text-handoff",
-          {
-            yPercent: -22,
-            opacity: 0,
-            ease: "none",
-          },
-          0
-        )
-        .to(
-          ".hero-scroll-cue",
-          {
-            opacity: 0,
-            y: -14,
-            ease: "none",
-          },
-          0
-        );
+        .to(".hero-eyebrow-layer", { y: -38, opacity: 0, ease: "none" }, 0)
+        .to(".hero-title-layer", { y: -74, opacity: 0, ease: "none" }, 0)
+        .to(".hero-sub-layer", { y: -112, opacity: 0, ease: "none" }, 0)
+        .to(".hero-scroll-cue", { opacity: 0, y: -18, ease: "none" }, 0);
 
       // ================================================================
-      // CHAPTER 02 — THE MANIFESTO (10/10 PINNED THEATRICAL APERTURE STAGE)
+      // CHAPTER 02 — PINNED GYROSCOPIC OPTICAL APERTURE + 3D FLY-THROUGH
       // ================================================================
       let lastWordBucket = -1;
-      const manifestoTl = gsap.timeline({
-        scrollTrigger: {
-          trigger: ".chapter-manifesto",
-          start: "top top",
-          end: "+=195%",
-          pin: true,
-          scrub: 1.0,
-          anticipatePin: 1,
-          onUpdate: (self) => {
-            if (self.progress > 0.06 && self.progress < 0.78) {
-              const bucket = Math.floor(self.progress * 11);
-              if (bucket !== lastWordBucket) {
-                lastWordBucket = bucket;
-                acoustics.playWordIlluminate((self.progress - 0.06) / 0.72);
+      const buildManifestoTl = (pinDistance) => {
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: ".chapter-manifesto",
+            start: "top top",
+            end: pinDistance,
+            pin: true,
+            scrub: 0.95,
+            anticipatePin: 1,
+            onUpdate: (self) => {
+              if (self.progress > 0.06 && self.progress < 0.78) {
+                const bucket = Math.floor(self.progress * 12);
+                if (bucket !== lastWordBucket) {
+                  lastWordBucket = bucket;
+                  acoustics.playWordIlluminate((self.progress - 0.06) / 0.72);
+                }
               }
-            }
+              if (self.progress > 0.68 && !manifestoClimaxFired) {
+                manifestoClimaxFired = true;
+                acoustics.playManifestoClimax();
+              } else if (self.progress < 0.5) {
+                manifestoClimaxFired = false;
+              }
+            },
           },
-        },
-      });
-
-      manifestoTl
-        .fromTo(
-          ".manifesto-ring",
-          { scale: 0.68, rotate: -32, opacity: 0 },
-          { scale: 1.08, rotate: 42, opacity: 0.45, duration: 0.85, ease: "none" },
-          0
-        )
-        .fromTo(
-          ".manifesto-halo",
-          { scale: 0.6, opacity: 0 },
-          { scale: 1.15, opacity: 1, duration: 0.82, ease: "none" },
-          0
-        )
-        .fromTo(
-          ".manifesto-watermark",
-          { xPercent: -10, opacity: 0 },
-          { xPercent: 10, opacity: 1, duration: 0.9, ease: "none" },
-          0
-        )
-        .fromTo(
-          ".manifesto-bracket",
-          { scale: 0.75, opacity: 0 },
-          { scale: 1, opacity: 1, duration: 0.25, ease: "power2.out" },
-          0.02
-        )
-        .fromTo(
-          ".manifesto-rule",
-          { scaleX: 0 },
-          { scaleX: 1, duration: 0.35, ease: "power2.out" },
-          0.04
-        )
-        .fromTo(
-          ".manifesto-word",
-          { color: "#222226", y: 16, scale: 0.96 },
-          {
-            color: "#F5F5F7",
-            y: 0,
-            scale: 1,
-            stagger: 0.038,
-            duration: 0.48,
-            ease: "none",
-          },
-          0.06
-        )
-        .fromTo(
-          ".manifesto-underline",
-          { scaleX: 0 },
-          { scaleX: 1, duration: 0.2, ease: "power3.out" },
-          0.62
-        )
-        .fromTo(
-          ".manifesto-sub",
-          { opacity: 0, y: 26, clipPath: "inset(0 0 28% 0)" },
-          {
-            opacity: 1,
-            y: 0,
-            clipPath: "inset(0 0 0% 0)",
-            stagger: 0.1,
-            duration: 0.28,
-            ease: "power3.out",
-          },
-          0.56
-        )
-        // Cinema scene-out dissolve at end of pin directly into Chapter 03
-        .to(
-          ".manifesto-stage-inner",
-          {
-            scale: 1.045,
-            opacity: 0,
-            y: -24,
-            duration: 0.18,
-            ease: "power2.in",
-          },
-          0.86
-        );
-
-      // ================================================================
-      // GLOBAL CHAPTER ACOUSTIC HANDOFFS, GHOST PARALLAX & RULE SWEEPS
-      // ================================================================
-      gsap.utils.toArray(".chapter-trigger").forEach((section) => {
-        ScrollTrigger.create({
-          trigger: section,
-          start: "top 68%",
-          onEnter: () => acoustics.playChapterTransition(),
-          onEnterBack: () => acoustics.playChapterTransition(),
         });
-      });
 
+        tl.fromTo(
+          ".manifesto-ring-outer",
+          { scale: 0.65, rotate: -48, opacity: 0 },
+          { scale: 1.12, rotate: 64, opacity: 0.5, duration: 0.88, ease: "none" },
+          0
+        )
+          .fromTo(
+            ".manifesto-ring-mid",
+            { scale: 0.78, rotate: 52, opacity: 0 },
+            { scale: 1.04, rotate: -72, opacity: 0.55, duration: 0.88, ease: "none" },
+            0
+          )
+          .fromTo(
+            ".manifesto-ring-inner",
+            { scale: 0.58, rotate: -24, opacity: 0 },
+            { scale: 1.16, rotate: 38, opacity: 0.4, duration: 0.88, ease: "none" },
+            0
+          )
+          .fromTo(
+            ".manifesto-halo",
+            { scale: 0.55, opacity: 0 },
+            { scale: 1.24, opacity: 1, duration: 0.85, ease: "none" },
+            0
+          )
+          .fromTo(
+            ".manifesto-watermark",
+            { xPercent: -14, opacity: 0 },
+            { xPercent: 14, opacity: 1, duration: 0.95, ease: "none" },
+            0
+          )
+          .fromTo(
+            ".manifesto-bracket",
+            { scale: 0.65, opacity: 0 },
+            { scale: 1, opacity: 1, duration: 0.25, ease: "power2.out" },
+            0.02
+          )
+          .fromTo(
+            ".manifesto-rule",
+            { scaleX: 0 },
+            { scaleX: 1, duration: 0.3, ease: "power2.out" },
+            0.04
+          )
+          // Words illuminate with depth focus pull (all words crisp before t=0.60 climax)
+          .fromTo(
+            ".manifesto-word",
+            { color: "#242429", y: 20, scale: 0.95, filter: "blur(2.5px)" },
+            {
+              color: "#F5F5F7",
+              y: 0,
+              scale: 1,
+              filter: "blur(0px)",
+              stagger: 0.021,
+              duration: 0.16,
+              ease: "none",
+            },
+            0.05
+          )
+          .to(
+            ".manifesto-climax-wrap",
+            { scale: 1.045, duration: 0.16, ease: "power2.out" },
+            0.6
+          )
+          .fromTo(
+            ".manifesto-underline",
+            { scaleX: 0 },
+            { scaleX: 1, duration: 0.2, ease: "power3.out" },
+            0.62
+          )
+          .fromTo(
+            ".manifesto-sub",
+            { opacity: 0, y: 28, clipPath: "inset(0 0 32% 0)" },
+            {
+              opacity: 1,
+              y: 0,
+              clipPath: "inset(0 0 0% 0)",
+              stagger: 0.1,
+              duration: 0.26,
+              ease: "power3.out",
+            },
+            0.58
+          )
+          // 3D Z-Axis Camera Fly-Through Exit in final 16%
+          .to(
+            ".manifesto-stage-inner",
+            {
+              scale: 1.22,
+              opacity: 0,
+              filter: "blur(6px)",
+              duration: 0.16,
+              ease: "power2.in",
+            },
+            0.84
+          );
+      };
+
+      mm.add("(min-width: 1024px)", () => buildManifestoTl("+=210%"));
+      mm.add("(max-width: 1023px)", () => buildManifestoTl("+=135%"));
+
+      // Global rules & ghost numerals
       gsap.utils.toArray(".chapter-rule").forEach((rule) => {
         gsap.fromTo(
           rule,
           { scaleX: 0 },
           {
             scaleX: 1,
-            duration: 1.25,
+            duration: 1.2,
             ease: "expo.out",
             scrollTrigger: {
               trigger: rule,
@@ -650,30 +761,30 @@ export default function App() {
       gsap.utils.toArray(".ghost-numeral").forEach((el) => {
         gsap.fromTo(
           el,
-          { xPercent: -12, opacity: 0.25 },
+          { xPercent: -14, opacity: 0.22 },
           {
-            xPercent: 12,
-            opacity: 0.9,
+            xPercent: 14,
+            opacity: 0.92,
             ease: "none",
             scrollTrigger: {
               trigger: el,
               start: "top bottom",
               end: "bottom top",
-              scrub: 1.1,
+              scrub: 1.05,
             },
           }
         );
       });
 
       // ================================================================
-      // CHAPTER 03 — PROVENANCE & ACADEMIC FOUNDATION
+      // CHAPTER 03 — ACADEMIC FOUNDATION (STICKY DOSSIER & SPOTLIGHT BIO)
       // ================================================================
       gsap.fromTo(
         ".edu-card",
         {
           clipPath: "inset(0 0 100% 0)",
-          y: 48,
-          rotateY: -6,
+          y: 52,
+          rotateY: -8,
           opacity: 0,
           transformPerspective: 1100,
         },
@@ -692,7 +803,6 @@ export default function App() {
         }
       );
 
-      // Live vertical crimson progress rail synced to reading through the biography
       gsap.fromTo(
         ".edu-meter",
         { scaleY: 0 },
@@ -708,24 +818,59 @@ export default function App() {
         }
       );
 
-      // Word-by-word scrubbed cinema illumination across each verified biography paragraph
-      gsap.utils.toArray(".bio-block").forEach((block) => {
+      gsap.utils.toArray(".bio-block").forEach((block, bIdx) => {
         const words = block.querySelectorAll(".bio-word");
         const idxEl = block.querySelector(".bio-index");
+        const barEl = block.querySelector(".bio-micro-bar");
+
+        ScrollTrigger.create({
+          trigger: block,
+          start: "top 60%",
+          end: "bottom 40%",
+          onEnter: () => setActiveBioIdx(bIdx),
+          onEnterBack: () => setActiveBioIdx(bIdx),
+        });
+
+        // Focus-spotlight elevation while inside reading band
+        gsap.fromTo(
+          block,
+          { opacity: 0.48, scale: 0.99 },
+          {
+            opacity: 1,
+            scale: 1.015,
+            duration: 0.45,
+            ease: "power2.out",
+            scrollTrigger: {
+              trigger: block,
+              start: "top 72%",
+              end: "bottom 35%",
+              toggleActions: "play reverse play reverse",
+            },
+          }
+        );
+
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: block,
             start: "top 85%",
-            end: "bottom 52%",
-            scrub: 0.85,
+            end: "bottom 50%",
+            scrub: 0.8,
           },
         });
         if (idxEl) {
           tl.fromTo(
             idxEl,
-            { color: "#27272A", y: 12 },
+            { color: "#2D2D32", y: 10 },
             { color: "#DC2626", y: 0, duration: 0.25, ease: "none" },
             0
+          );
+        }
+        if (barEl) {
+          tl.fromTo(
+            barEl,
+            { scaleX: 0 },
+            { scaleX: 1, duration: 0.3, ease: "none" },
+            0.02
           );
         }
         if (words.length) {
@@ -736,7 +881,7 @@ export default function App() {
               color: "#F5F5F7",
               y: 0,
               stagger: 0.025,
-              duration: 0.6,
+              duration: 0.65,
               ease: "none",
             },
             0.02
@@ -745,30 +890,58 @@ export default function App() {
       });
 
       // ================================================================
-      // CHAPTER 04 — HONOURS & THE CREDENTIAL ARCHIVE (CINEMA VAULT MONOLITH)
+      // CHAPTER 04 — HONOURS VAULT UNSEAL & 3D CAUSTIC MONOLITH
       // ================================================================
       const flagshipTl = gsap.timeline({
         scrollTrigger: {
-          trigger: ".flagship-card",
-          start: "top 90%",
-          end: "top 30%",
-          scrub: 0.95,
+          trigger: ".vault-stage",
+          start: "top 88%",
+          end: "top 26%",
+          scrub: 0.9,
+          onEnter: () => {
+            if (!vaultUnlockFired) {
+              vaultUnlockFired = true;
+              acoustics.playVaultUnlock();
+            }
+          },
+          onLeaveBack: () => {
+            vaultUnlockFired = false;
+          },
         },
       });
 
       flagshipTl
         .fromTo(
+          ".vault-seam",
+          { scaleY: 0, opacity: 1 },
+          { scaleY: 1, opacity: 1, duration: 0.2, ease: "none" },
+          0
+        )
+        .to(
+          ".vault-seam",
+          { opacity: 0, duration: 0.25, ease: "none" },
+          0.25
+        )
+        .to(
+          ".vault-door-left",
+          { xPercent: -102, duration: 0.68, ease: "power2.inOut" },
+          0.14
+        )
+        .to(
+          ".vault-door-right",
+          { xPercent: 102, duration: 0.68, ease: "power2.inOut" },
+          0.14
+        )
+        .fromTo(
           ".flagship-card",
           {
-            clipPath: "inset(5% 4% 5% 4% round 24px)",
-            rotateX: 13,
-            y: 72,
-            scale: 0.9,
-            opacity: 0.15,
+            rotateX: 18,
+            y: 80,
+            scale: 0.86,
+            opacity: 0.2,
             transformPerspective: 1200,
           },
           {
-            clipPath: "inset(0% 0% 0% 0% round 16px)",
             rotateX: 0,
             y: 0,
             scale: 1,
@@ -781,13 +954,13 @@ export default function App() {
           ".flagship-laser",
           { scaleX: 0 },
           { scaleX: 1, ease: "none" },
-          0.12
+          0.24
         )
         .fromTo(
           ".flagship-sheen",
           { xPercent: -140 },
-          { xPercent: 260, ease: "none" },
-          0.08
+          { xPercent: 280, ease: "none" },
+          0.18
         );
 
       gsap.fromTo(
@@ -797,7 +970,7 @@ export default function App() {
           xPercent: -18,
           ease: "none",
           scrollTrigger: {
-            trigger: ".flagship-card",
+            trigger: ".vault-stage",
             start: "top bottom",
             end: "bottom top",
             scrub: 1.15,
@@ -807,7 +980,7 @@ export default function App() {
 
       gsap.fromTo(
         ".archive-card",
-        { clipPath: "inset(0 0 24% 0)", y: 48, opacity: 0, scale: 0.96 },
+        { clipPath: "inset(0 0 24% 0)", y: 52, opacity: 0, scale: 0.96 },
         {
           clipPath: "inset(0 0 0% 0)",
           y: 0,
@@ -818,7 +991,7 @@ export default function App() {
           ease: "expo.out",
           scrollTrigger: {
             trigger: ".archive-grid",
-            start: "top 85%",
+            start: "top 86%",
             toggleActions: "play none none reverse",
           },
         }
@@ -826,8 +999,8 @@ export default function App() {
 
       // ================================================================
       // CHAPTER 05 — DOMAINS OF INQUIRY
-      // DESKTOP: PINNED HORIZONTAL CINEMA GALLERY
-      // MOBILE: SCRUBBED STACKING DEPTH DECK
+      // DESKTOP: 3D CURVED CINEMA RUNWAY
+      // MOBILE: STICKY 3D CARD-STACK DECK
       // ================================================================
       mm.add("(min-width: 1024px)", () => {
         const track = domainsTrackRef.current;
@@ -839,18 +1012,39 @@ export default function App() {
         let lastDomainBucket = 1;
         const cards = gsap.utils.toArray(".domain-panel");
 
+        const updatePanelCurves = () => {
+          const vCenter = window.innerWidth * 0.5;
+          cards.forEach((card) => {
+            const rect = card.getBoundingClientRect();
+            const cardCenter = rect.left + rect.width * 0.5;
+            const norm = Math.max(-1.4, Math.min(1.4, (cardCenter - vCenter) / (window.innerWidth * 0.55)));
+            const absN = Math.abs(norm);
+            const ry = -norm * 14;
+            const sc = 1.02 - Math.min(absN * 0.095, 0.12);
+            const op = 1.0 - Math.min(absN * 0.36, 0.45);
+            gsap.set(card, {
+              rotateY: ry,
+              scale: sc,
+              opacity: op,
+              transformPerspective: 1200,
+            });
+          });
+        };
+
         const horizTl = gsap.to(track, {
           x: () => -getScrollDistance(),
           ease: "none",
           scrollTrigger: {
             trigger: ".chapter-domains",
             start: "top top",
-            end: () => `+=${getScrollDistance() + 320}`,
+            end: () => `+=${getScrollDistance() + 340}`,
             pin: true,
-            scrub: 1.0,
+            scrub: 0.95,
             anticipatePin: 1,
             invalidateOnRefresh: true,
+            onRefresh: () => updatePanelCurves(),
             onUpdate: (self) => {
+              domainsScrollTriggerRef.current = self;
               if (domainsProgressRef.current) {
                 domainsProgressRef.current.style.transform = `scaleX(${self.progress})`;
               }
@@ -866,13 +1060,13 @@ export default function App() {
               if (active !== lastDomainBucket) {
                 lastDomainBucket = active;
                 setActiveDomainIdx(active);
-                acoustics.playScrollTick(1.4);
+                acoustics.playDomainSlide(active);
               }
-              // Subtle velocity skew on panels during horizontal glide
-              const velSkew = Math.min(Math.max(self.getVelocity() / -900, -3.5), 3.5);
+              updatePanelCurves();
+              const velSkew = Math.min(Math.max(self.getVelocity() / -950, -3.2), 3.2);
               gsap.to(cards, {
                 skewX: velSkew,
-                duration: 0.35,
+                duration: 0.32,
                 ease: "power2.out",
                 overwrite: "auto",
               });
@@ -880,13 +1074,31 @@ export default function App() {
           },
         });
 
-        // Inner ghost numeral horizontal depth parallax inside each domain panel
+        domainsScrollTriggerRef.current = horizTl.scrollTrigger;
+        updatePanelCurves();
+
+        // Giant background DOMAINS watermark counter-parallax
+        gsap.fromTo(
+          ".domains-bg-word",
+          { xPercent: 8 },
+          {
+            xPercent: -24,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".chapter-domains",
+              start: "top bottom",
+              end: () => `+=${getScrollDistance() + window.innerHeight}`,
+              scrub: 1.0,
+            },
+          }
+        );
+
         gsap.utils.toArray(".domain-ghost-num").forEach((num) => {
           gsap.fromTo(
             num,
-            { x: 40 },
+            { x: 46 },
             {
-              x: -40,
+              x: -46,
               ease: "none",
               scrollTrigger: {
                 trigger: num.closest(".domain-panel"),
@@ -903,32 +1115,16 @@ export default function App() {
       mm.add("(max-width: 1023px)", () => {
         const panels = gsap.utils.toArray(".domain-panel");
         panels.forEach((panel, i) => {
-          gsap.fromTo(
-            panel,
-            { y: 42, opacity: 0, scale: 0.96 },
-            {
-              y: 0,
-              opacity: 1,
-              scale: 1,
-              duration: 0.85,
-              ease: "power4.out",
-              scrollTrigger: {
-                trigger: panel,
-                start: "top 88%",
-                toggleActions: "play none none reverse",
-              },
-            }
-          );
           if (i < panels.length - 1) {
             gsap.to(panel, {
-              scale: 0.95,
-              opacity: 0.65,
+              scale: 0.94,
+              opacity: 0.68,
               ease: "none",
               scrollTrigger: {
                 trigger: panels[i + 1],
-                start: "top 72%",
-                end: "top 24%",
-                scrub: 0.8,
+                start: "top 70%",
+                end: "top 18%",
+                scrub: 0.75,
               },
             });
           }
@@ -936,7 +1132,7 @@ export default function App() {
       });
 
       // ================================================================
-      // CHAPTER 06 — AUTONOMOUS SYSTEMS & VENTURE IDEATION
+      // CHAPTER 06 — AUTONOMOUS SYSTEMS (LOCK-ON BRACKETS) & VENTURE
       // ================================================================
       gsap.fromTo(
         ".telemetry-parallax",
@@ -954,7 +1150,15 @@ export default function App() {
       );
 
       gsap.utils.toArray(".autonomous-card").forEach((card, i) => {
-        gsap.fromTo(
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: card,
+            start: "top 86%",
+            toggleActions: "play none none reverse",
+            onEnter: () => acoustics.playRadarLock(i),
+          },
+        });
+        tl.fromTo(
           card,
           {
             x: i % 2 === 0 ? -42 : 42,
@@ -967,36 +1171,47 @@ export default function App() {
             y: 0,
             clipPath: "inset(0 0 0% 0)",
             opacity: 1,
-            duration: 1.05,
+            duration: 0.95,
             ease: "expo.out",
-            scrollTrigger: {
-              trigger: card,
-              start: "top 86%",
-              toggleActions: "play none none reverse",
-            },
-          }
+          },
+          0
         );
+        const tlBr = card.querySelector(".lock-tl");
+        const trBr = card.querySelector(".lock-tr");
+        const blBr = card.querySelector(".lock-bl");
+        const brBr = card.querySelector(".lock-br");
+        if (tlBr) {
+          tl.fromTo(tlBr, { x: -16, y: -16, opacity: 0 }, { x: 0, y: 0, opacity: 1, duration: 0.55, ease: "power3.out" }, 0.2);
+        }
+        if (trBr) {
+          tl.fromTo(trBr, { x: 16, y: -16, opacity: 0 }, { x: 0, y: 0, opacity: 1, duration: 0.55, ease: "power3.out" }, 0.2);
+        }
+        if (blBr) {
+          tl.fromTo(blBr, { x: -16, y: 16, opacity: 0 }, { x: 0, y: 0, opacity: 1, duration: 0.55, ease: "power3.out" }, 0.2);
+        }
+        if (brBr) {
+          tl.fromTo(brBr, { x: 16, y: 16, opacity: 0 }, { x: 0, y: 0, opacity: 1, duration: 0.55, ease: "power3.out" }, 0.2);
+        }
       });
 
-      // Counter-parallax on right column of Autonomous grid on Desktop
       mm.add("(min-width: 768px)", () => {
         gsap.fromTo(
           ".autonomous-col-offset",
-          { y: 28 },
+          { y: 30 },
           {
-            y: -28,
+            y: -30,
             ease: "none",
             scrollTrigger: {
               trigger: ".autonomous-grid",
               start: "top bottom",
               end: "bottom top",
-              scrub: 1.1,
+              scrub: 1.05,
             },
           }
         );
       });
 
-      // Part B — Venture & Ideation sequential hairline draw + row choreography
+      // Part B — Venture & Ideation kinetic curtain rows + numeral sweep-fill
       gsap.utils.toArray(".venture-item").forEach((row) => {
         const line = row.querySelector(".venture-line");
         const num = row.querySelector(".venture-num");
@@ -1005,8 +1220,10 @@ export default function App() {
         const rowTl = gsap.timeline({
           scrollTrigger: {
             trigger: row,
-            start: "top 85%",
+            start: "top 82%",
             toggleActions: "play none none reverse",
+            onEnter: () => row.classList.add("is-active"),
+            onLeaveBack: () => row.classList.remove("is-active"),
           },
         });
 
@@ -1021,7 +1238,7 @@ export default function App() {
         if (num) {
           rowTl.fromTo(
             num,
-            { x: -28, opacity: 0 },
+            { x: -30, opacity: 0 },
             { x: 0, opacity: 1, duration: 0.85, ease: "power4.out" },
             0.08
           );
@@ -1043,7 +1260,7 @@ export default function App() {
       });
 
       // ================================================================
-      // CHAPTER 07 — DISCIPLINE, PURSUIT & CONVERGING CINEMA FINALE
+      // CHAPTER 07 — DISCIPLINE, PURSUIT & MONUMENTAL CINEMA FINALE
       // ================================================================
       gsap.fromTo(
         ".chess-card",
@@ -1079,6 +1296,22 @@ export default function App() {
         }
       );
 
+      // Scroll-scrubbed parabolic SVG trajectory stroke draw
+      gsap.fromTo(
+        ".badminton-arc-path",
+        { strokeDashoffset: 440 },
+        {
+          strokeDashoffset: 0,
+          ease: "none",
+          scrollTrigger: {
+            trigger: ".badminton-card",
+            start: "top 92%",
+            end: "top 38%",
+            scrub: 0.7,
+          },
+        }
+      );
+
       gsap.fromTo(
         ".badminton-scroll-sweep",
         { xPercent: -130 },
@@ -1094,16 +1327,24 @@ export default function App() {
         }
       );
 
+      // Supporting Trio 3D perspective unfold
       gsap.fromTo(
         ".trio-card",
-        { y: 42, opacity: 0, scale: 0.95 },
+        {
+          y: 48,
+          opacity: 0,
+          rotateY: -12,
+          clipPath: "inset(0 0 16% 0)",
+          transformPerspective: 1000,
+        },
         {
           y: 0,
           opacity: 1,
-          scale: 1,
-          duration: 0.92,
-          stagger: 0.12,
-          ease: "power4.out",
+          rotateY: 0,
+          clipPath: "inset(0 0 0% 0)",
+          duration: 0.96,
+          stagger: 0.13,
+          ease: "expo.out",
           scrollTrigger: {
             trigger: ".trio-grid",
             start: "top 85%",
@@ -1112,27 +1353,41 @@ export default function App() {
         }
       );
 
-      // Opposing horizontal kinetic convergence on giant LET'S BUILD / WHAT'S NEXT. finale
+      // Monumental Finale convergence + horizon glow + audio resolve
       const finaleTl = gsap.timeline({
         scrollTrigger: {
           trigger: ".finale-block",
           start: "top 88%",
-          end: "top 36%",
+          end: "top 34%",
           scrub: 0.95,
+          onUpdate: (self) => {
+            if (self.progress > 0.7 && !finaleResolveFired) {
+              finaleResolveFired = true;
+              acoustics.playFinaleResolve();
+            } else if (self.progress < 0.3) {
+              finaleResolveFired = false;
+            }
+          },
         },
       });
 
       finaleTl
         .fromTo(
+          ".finale-horizon-glow",
+          { scale: 0.55, opacity: 0 },
+          { scale: 1.2, opacity: 1, ease: "none" },
+          0
+        )
+        .fromTo(
           ".finale-line-left",
-          { xPercent: -10, yPercent: 105, opacity: 0 },
-          { xPercent: 0, yPercent: 0, opacity: 1, ease: "none" },
+          { xPercent: -12, yPercent: 105, opacity: 0, letterSpacing: "0.02em" },
+          { xPercent: 0, yPercent: 0, opacity: 1, letterSpacing: "-0.035em", ease: "none" },
           0
         )
         .fromTo(
           ".finale-line-right",
-          { xPercent: 10, yPercent: 105, opacity: 0 },
-          { xPercent: 0, yPercent: 0, opacity: 1, ease: "none" },
+          { xPercent: 12, yPercent: 105, opacity: 0, letterSpacing: "0.02em" },
+          { xPercent: 0, yPercent: 0, opacity: 1, letterSpacing: "-0.035em", ease: "none" },
           0.1
         )
         .fromTo(
@@ -1144,7 +1399,7 @@ export default function App() {
 
       gsap.fromTo(
         ".contact-card",
-        { y: 40, opacity: 0, rotateX: 9, transformPerspective: 950 },
+        { y: 42, opacity: 0, rotateX: 10, transformPerspective: 950 },
         {
           y: 0,
           opacity: 1,
@@ -1180,12 +1435,22 @@ export default function App() {
       });
     }, rootRef);
 
+    // Refresh ScrollTrigger bounds once web fonts settle
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (mounted) ScrollTrigger.refresh();
+      });
+    }
+
     return () => {
+      mounted = false;
       removePointerListeners();
       mm.revert();
       ctx.revert();
       gsap.ticker.remove(tick);
       lenis.destroy();
+      lenisRef.current = null;
+      acoustics.destroy();
     };
   }, []);
 
@@ -1255,15 +1520,23 @@ export default function App() {
 
   return (
     <div ref={rootRef} className="relative min-h-screen bg-[#000000] text-[#F5F5F7]">
+      {/* Persistent chapter-adaptive monochrome cinema atmosphere canvas */}
+      <CinemaAtmosphere sceneRef={sceneRef} />
+
       {/* 3% subtle SVG film-grain overlay */}
       <div className="film-grain-overlay" aria-hidden="true" />
 
-      {/* Precision Desktop Reticle Cursor (Desktop pointer:fine only) */}
+      {/* Adaptive Desktop Precision Reticle Cursor (pointer:fine only) */}
       <div
         ref={cursorRingRef}
         aria-hidden="true"
-        className="pointer-events-none fixed top-0 left-0 z-[95] hidden h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#F5F5F7]/28 opacity-0 transition-opacity duration-300 lg:block"
-      />
+        className="pointer-events-none fixed top-0 left-0 z-[95] hidden h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#F5F5F7]/28 opacity-0 transition-opacity duration-300 lg:flex"
+      >
+        <span
+          ref={cursorLabelRef}
+          className="font-mono-tech text-[8.5px] font-medium tracking-[0.2em] text-[#F5F5F7] opacity-0"
+        />
+      </div>
       <div
         ref={cursorDotRef}
         aria-hidden="true"
@@ -1274,21 +1547,42 @@ export default function App() {
       <div
         ref={progressBarRef}
         aria-hidden="true"
-        className="fixed top-0 right-0 left-0 z-50 h-[1px] origin-left scale-x-0 bg-[#DC2626]/75"
+        className="fixed top-0 right-0 left-0 z-50 h-[1.5px] origin-left scale-x-0 bg-[#DC2626]/85 shadow-[0_0_12px_rgba(220,38,38,0.6)]"
       />
 
-      {/* Minimalist Fixed HUD Only */}
-      <header className="pointer-events-none fixed top-0 right-0 left-0 z-40 flex items-center justify-between bg-gradient-to-b from-black/95 via-black/65 to-transparent px-5 pt-5 pb-8 sm:px-10 lg:px-14">
+      {/* Minimalist Right-Edge Chapter Navigation Rail (xl+ only) */}
+      <ChapterRail
+        activeChapter={activeChapter}
+        onSelectChapter={handleJumpToChapter}
+      />
+
+      {/* Minimalist Fixed HUD Header */}
+      <header
+        className={`pointer-events-none fixed top-0 right-0 left-0 z-40 flex items-center justify-between px-5 pt-5 pb-5 transition-all duration-500 sm:px-10 lg:px-14 ${
+          isScrolled
+            ? "header-scrolled-glass"
+            : "bg-gradient-to-b from-black/95 via-black/65 to-transparent pb-8"
+        }`}
+      >
         <span className="font-mono-tech select-none text-[11px] tracking-[0.28em] text-[#86868B]">
           {profile.monogram}
         </span>
 
         <button
           type="button"
+          data-cursor="AUDIO"
           onClick={handleToggleAudio}
           onMouseEnter={() => acoustics.playHover(0.35)}
-          aria-label={audioOn ? "Mute ambient micro-acoustics" : "Enable ambient micro-acoustics"}
-          className="pointer-events-auto inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-white/[0.1] bg-[#0A0A0A]/85 px-3.5 py-1.5 font-mono-tech text-[10px] tracking-[0.22em] text-[#86868B] backdrop-blur-md transition-all duration-300 hover:border-white/[0.22] hover:text-[#F5F5F7]"
+          aria-label={
+            audioOn
+              ? "Mute cinema score and micro-acoustics"
+              : "Enable cinema score and micro-acoustics"
+          }
+          className={`pointer-events-auto inline-flex cursor-pointer items-center gap-2.5 rounded-full border px-3.5 py-1.5 font-mono-tech text-[10px] tracking-[0.22em] backdrop-blur-md transition-all duration-300 ${
+            audioOn
+              ? "border-[#DC2626]/45 bg-[#110909]/85 text-[#F5F5F7] shadow-[0_0_20px_rgba(220,38,38,0.18)]"
+              : "border-white/[0.1] bg-[#0A0A0A]/85 text-[#86868B] hover:border-white/[0.22] hover:text-[#F5F5F7]"
+          }`}
         >
           <span
             className={`h-1.5 w-1.5 rounded-full transition-all duration-300 ${
@@ -1300,20 +1594,24 @@ export default function App() {
           <span>{audioOn ? "AUDIO // ON" : "AUDIO // OFF"}</span>
           {audioOn && (
             <span className="inline-flex h-2.5 items-end gap-[2px]" aria-hidden="true">
-              <span className="eq-bar-1 h-full w-[1.5px] origin-bottom bg-[#DC2626]/90" />
-              <span className="eq-bar-2 h-full w-[1.5px] origin-bottom bg-[#F5F5F7]/85" />
-              <span className="eq-bar-3 h-full w-[1.5px] origin-bottom bg-[#DC2626]/90" />
+              <span className="eq-bar-1 h-full w-[1.5px] origin-bottom bg-[#DC2626]/95" />
+              <span className="eq-bar-2 h-full w-[1.5px] origin-bottom bg-[#F5F5F7]/90" />
+              <span className="eq-bar-3 h-full w-[1.5px] origin-bottom bg-[#DC2626]/95" />
+              <span className="eq-bar-4 h-full w-[1.5px] origin-bottom bg-[#F5F5F7]/80" />
             </span>
           )}
         </button>
       </header>
 
-      <main>
+      <main className="relative z-10">
         {/* ================================================================
-            CHAPTER 01 — OPENING HERO (100% UNCHANGED PER USER DIRECTION)
+            CHAPTER 01 — OPENING HERO (VISUAL LOOK PRESERVED)
             ================================================================ */}
-        <section className="chapter-hero relative flex min-h-[100svh] w-full items-center overflow-hidden bg-[#000000]">
-          {/* Dual Cinema Aperture Shutter Blades + Crimson Center Flash */}
+        <section
+          data-chapter="0"
+          className="chapter-hero relative flex min-h-[100svh] w-full items-center overflow-hidden bg-[#000000]"
+        >
+          {/* Dual Cinema Aperture Shutter Blades + Crimson Center Calibration Laser */}
           <div
             className="shutter-top pointer-events-none fixed top-0 right-0 left-0 z-[70] h-1/2 bg-[#000000]"
             aria-hidden="true"
@@ -1323,26 +1621,31 @@ export default function App() {
             aria-hidden="true"
           />
           <div
-            className="shutter-flash pointer-events-none fixed top-1/2 right-0 left-0 z-[71] h-[1px] origin-center -translate-y-1/2 bg-[#DC2626]/85"
+            className="shutter-flash pointer-events-none fixed top-1/2 right-0 left-0 z-[71] h-[1px] origin-center -translate-y-1/2 bg-[#DC2626]/90 shadow-[0_0_16px_rgba(220,38,38,0.85)]"
             aria-hidden="true"
           />
 
           {/* FULL-BLEED CINEMA PORTRAIT PLANE — SIDE-BY-SIDE ON BOTH DESKTOP & MOBILE */}
-          <div className="hero-portrait-handoff pointer-events-none absolute inset-0 z-10 overflow-hidden">
+          <div className="hero-portrait-handoff pointer-events-none absolute inset-0 z-10 overflow-hidden will-change-transform">
             <div className="hero-portrait-parallax absolute inset-y-0 right-0 flex w-[60%] items-center justify-end sm:w-[68%] lg:inset-0 lg:w-full">
-              <div className="hero-portrait-aperture portrait-cinema-dissolve relative h-[54svh] w-full sm:h-[78svh] lg:h-full">
+              <div className="hero-portrait-aperture portrait-cinema-dissolve relative h-[54svh] w-full overflow-hidden sm:h-[78svh] lg:h-full">
                 <div className="hero-portrait-breathe h-full w-full will-change-transform">
                   <img
                     src={profile.hero.portraitSrc}
                     alt={profile.hero.portraitAlt}
-                    className="hero-portrait-img h-full w-full object-cover object-[72%_20%] select-none sm:object-[71%_20%] lg:object-[72%_20%]"
+                    className="hero-portrait-img h-full w-full object-cover object-[72%_20%] will-change-transform select-none sm:object-[71%_20%] lg:object-[72%_20%]"
                     draggable="false"
                   />
                 </div>
+                {/* One-shot subtle diagonal studio sheen during rack-focus intro */}
+                <div
+                  aria-hidden="true"
+                  className="portrait-light-sweep pointer-events-none absolute -top-1/2 left-0 h-[220%] w-40 bg-gradient-to-r from-transparent via-white/[0.11] to-transparent"
+                />
               </div>
             </div>
 
-            {/* Smooth left-side editorial shadow scrim so typography stays razor-sharp while Sidharth stays luminous */}
+            {/* Editorial shadow scrims preserving resting Hero contrast */}
             <div
               aria-hidden="true"
               className="absolute inset-0 bg-gradient-to-r from-[#000000] via-[#000000]/75 via-42% to-transparent lg:via-[#000000]/55 lg:via-44%"
@@ -1353,44 +1656,59 @@ export default function App() {
             />
           </div>
 
-          {/* LEFT TYPOGRAPHY PLANE — ALWAYS SIDE-BY-SIDE WITH SIDHARTH'S GAZE */}
-          <div className="hero-text-handoff relative z-20 mx-auto w-full max-w-[1380px] px-5 sm:px-10 lg:px-14">
-            <div className="hero-copy-parallax perspective-1200 w-[56%] max-w-[235px] sm:w-[56%] sm:max-w-[440px] lg:w-[58%] lg:max-w-none">
-              <p className="hero-eyebrow font-mono-tech whitespace-nowrap text-[8px] tracking-[0.14em] text-[#9A9AA0] sm:text-[10.5px] sm:tracking-[0.26em] lg:text-[11px]">
-                {profile.hero.eyebrow}
-              </p>
+          {/* LEFT TYPOGRAPHY PLANE — SIDE-BY-SIDE WITH SIDHARTH'S GAZE */}
+          <div className="relative z-20 mx-auto w-full max-w-[1380px] px-5 sm:px-10 lg:px-14">
+            <div className="hero-copy-parallax perspective-1200 w-[56%] max-w-[235px] will-change-transform sm:w-[56%] sm:max-w-[440px] lg:w-[58%] lg:max-w-none">
+              <div className="hero-eyebrow-layer will-change-transform">
+                <p className="hero-eyebrow font-mono-tech whitespace-nowrap text-[8px] tracking-[0.14em] text-[#9A9AA0] sm:text-[10.5px] sm:tracking-[0.26em] lg:text-[11px]">
+                  <ScrambleText text={profile.hero.eyebrow} delayMs={580} durationMs={920} />
+                </p>
+              </div>
 
-              {/* Desktop: Single straight horizontal line with per-character 3D masked reveal */}
-              <h1
-                className="font-display mt-5 hidden whitespace-nowrap font-bold tracking-[-0.03em] text-[#F5F5F7] [text-shadow:0_4px_24px_rgba(0,0,0,0.85)] lg:block"
-                style={{ fontSize: "clamp(2.35rem, 4.15vw, 4.55rem)", lineHeight: 1.02 }}
-              >
-                <KineticChars text={profile.hero.fullName} />
-              </h1>
+              <div className="hero-title-layer will-change-transform">
+                {/* Desktop: Single straight horizontal line with 3D kinetic chars */}
+                <h1
+                  className="hero-h1-desktop font-display mt-5 hidden whitespace-nowrap font-bold tracking-[-0.03em] text-[#F5F5F7] [text-shadow:0_4px_24px_rgba(0,0,0,0.85)] lg:block"
+                  style={{ fontSize: "clamp(2.35rem, 4.15vw, 4.55rem)", lineHeight: 1.02 }}
+                >
+                  <KineticChars text={profile.hero.fullName} hoverInteractive />
+                </h1>
 
-              {/* Mobile / Tablet: Crisp side-by-side editorial lockup directly facing his gaze */}
-              <h1 className="font-display mt-3 text-[clamp(1.6rem,7vw,3rem)] font-bold leading-[0.98] tracking-[-0.03em] text-[#F5F5F7] [text-shadow:0_2px_18px_rgba(0,0,0,0.85)] lg:hidden">
-                <span className="block whitespace-nowrap">
-                  <KineticChars text={profile.hero.firstName} />
-                </span>
-                <span className="block whitespace-nowrap">
-                  <KineticChars text={profile.hero.lastName} />
-                </span>
-              </h1>
+                {/* Mobile / Tablet: Crisp side-by-side editorial lockup */}
+                <h1 className="font-display mt-3 text-[clamp(1.6rem,7vw,3rem)] font-bold leading-[0.98] tracking-[-0.03em] text-[#F5F5F7] [text-shadow:0_2px_18px_rgba(0,0,0,0.85)] lg:hidden">
+                  <span className="block whitespace-nowrap">
+                    <KineticChars text={profile.hero.firstName} />
+                  </span>
+                  <span className="block whitespace-nowrap">
+                    <KineticChars text={profile.hero.lastName} />
+                  </span>
+                </h1>
+              </div>
 
-              {/* Restrained Crimson Architectural Accent Hairline */}
-              <div
-                aria-hidden="true"
-                className="hero-crimson-rule mt-4 h-[1.5px] w-10 origin-left bg-[#DC2626]/85 sm:mt-5 sm:w-14 lg:mt-6 lg:w-16"
-              />
+              <div className="hero-sub-layer will-change-transform">
+                {/* Restrained Crimson Architectural Accent Hairline with travelling glint */}
+                <div
+                  aria-hidden="true"
+                  className="hero-crimson-rule relative mt-4 h-[1.5px] w-10 origin-left overflow-hidden bg-[#DC2626]/85 sm:mt-5 sm:w-14 lg:mt-6 lg:w-16"
+                >
+                  <span className="hero-glint-sweep absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/95 to-transparent" />
+                </div>
 
-              <p className="hero-fade mt-4 text-[11px] leading-snug font-normal text-[#F5F5F7]/80 [text-shadow:0_2px_16px_rgba(0,0,0,0.92)] sm:mt-5 sm:text-sm lg:mt-6 lg:text-[17px] lg:text-[#C8C8CE]">
-                {profile.hero.headline}
-              </p>
+                <p className="mt-4 text-[11px] leading-snug font-normal text-[#F5F5F7]/80 [text-shadow:0_2px_16px_rgba(0,0,0,0.92)] sm:mt-5 sm:text-sm lg:mt-6 lg:text-[17px] lg:text-[#C8C8CE]">
+                  {headlineWords.map((word, idx) => (
+                    <span key={`${word}-${idx}`} className="inline-block">
+                      <span className="hero-head-word inline-block will-change-transform">
+                        {word}
+                      </span>
+                      {idx < headlineWords.length - 1 ? "\u00A0" : ""}
+                    </span>
+                  ))}
+                </p>
 
-              <p className="hero-fade font-mono-tech mt-4 text-[9px] tracking-[0.2em] text-[#F5F5F7]/92 [text-shadow:0_2px_14px_rgba(0,0,0,0.92)] sm:mt-5 sm:text-[11px] sm:tracking-[0.26em] lg:mt-6 lg:text-xs">
-                {profile.hero.tagline}
-              </p>
+                <p className="hero-tagline font-mono-tech mt-4 text-[9px] tracking-[0.2em] text-[#F5F5F7]/92 [text-shadow:0_2px_14px_rgba(0,0,0,0.92)] sm:mt-5 sm:text-[11px] sm:tracking-[0.26em] lg:mt-6 lg:text-xs">
+                  {profile.hero.tagline}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -1409,54 +1727,70 @@ export default function App() {
         </section>
 
         {/* ================================================================
-            CHAPTER 02 — THE MANIFESTO (10/10 PINNED THEATRICAL APERTURE STAGE)
+            CHAPTER 02 — THE MANIFESTO (GYROSCOPIC APERTURE & FLY-THROUGH)
             ================================================================ */}
-        <section className="chapter-manifesto chapter-trigger relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#000000] px-6 py-24 sm:px-10 lg:px-14">
-          {/* Scrubbed Rotating Architectural Aperture Ring */}
+        <section
+          data-chapter="1"
+          className="chapter-manifesto relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#000000]/80 px-6 py-24 sm:px-10 lg:px-14"
+        >
+          {/* 3 Concentric Counter-Rotating Precision Aperture Rings */}
           <svg
             aria-hidden="true"
             viewBox="0 0 600 600"
-            className="manifesto-ring pointer-events-none absolute h-[380px] w-[380px] sm:h-[540px] sm:w-[540px] lg:h-[680px] lg:w-[680px]"
+            className="manifesto-ring-outer pointer-events-none absolute h-[380px] w-[380px] will-change-transform sm:h-[560px] sm:w-[560px] lg:h-[720px] lg:w-[720px]"
           >
             <circle
               cx="300"
               cy="300"
               r="286"
               fill="none"
-              stroke="rgba(255,255,255,0.06)"
+              stroke="rgba(255,255,255,0.08)"
               strokeWidth="1"
-              strokeDasharray="4 10"
+              strokeDasharray="3 10"
             />
+            <line x1="300" y1="4" x2="300" y2="26" stroke="rgba(220,38,38,0.65)" strokeWidth="1.2" />
+            <line x1="300" y1="574" x2="300" y2="596" stroke="rgba(255,255,255,0.28)" strokeWidth="1" />
+          </svg>
+
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 600 600"
+            className="manifesto-ring-mid pointer-events-none absolute h-[300px] w-[300px] will-change-transform sm:h-[440px] sm:w-[440px] lg:h-[560px] lg:w-[560px]"
+          >
             <circle
               cx="300"
               cy="300"
-              r="224"
+              r="268"
               fill="none"
-              stroke="rgba(255,255,255,0.035)"
+              stroke="rgba(220,38,38,0.2)"
               strokeWidth="1"
+              strokeDasharray="28 60 6 40"
             />
-            <line
-              x1="300"
-              y1="4"
-              x2="300"
-              y2="24"
-              stroke="rgba(220,38,38,0.55)"
-              strokeWidth="1.2"
+            <circle cx="300" cy="32" r="2.8" fill="rgba(220,38,38,0.75)" />
+            <circle cx="300" cy="568" r="2" fill="rgba(245,245,247,0.45)" />
+          </svg>
+
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 600 600"
+            className="manifesto-ring-inner pointer-events-none absolute h-[220px] w-[220px] will-change-transform sm:h-[320px] sm:w-[320px] lg:h-[410px] lg:w-[410px]"
+          >
+            <circle
+              cx="300"
+              cy="300"
+              r="250"
+              fill="none"
+              stroke="rgba(255,255,255,0.05)"
+              strokeWidth="0.9"
             />
-            <line
-              x1="300"
-              y1="576"
-              x2="300"
-              y2="596"
-              stroke="rgba(255,255,255,0.22)"
-              strokeWidth="1"
-            />
+            <line x1="16" y1="300" x2="46" y2="300" stroke="rgba(255,255,255,0.2)" strokeWidth="0.9" />
+            <line x1="554" y1="300" x2="584" y2="300" stroke="rgba(255,255,255,0.2)" strokeWidth="0.9" />
           </svg>
 
           {/* Expanding Radial Studio Glow */}
           <div
             aria-hidden="true"
-            className="manifesto-halo pointer-events-none absolute h-[580px] w-[580px] rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.05)_0%,rgba(220,38,38,0.025)_42%,transparent_72%)]"
+            className="manifesto-halo pointer-events-none absolute h-[620px] w-[620px] rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.055)_0%,rgba(220,38,38,0.032)_42%,transparent_72%)]"
           />
 
           {/* Counter-Parallax Ghost Background Watermark */}
@@ -1467,23 +1801,22 @@ export default function App() {
             BUILD WHAT&apos;S NEXT
           </div>
 
-          <div className="manifesto-stage-inner relative z-10 mx-auto max-w-4xl px-2 py-12 text-center sm:px-8">
-            {/* Architectural Corner Framing Brackets */}
+          <div className="manifesto-stage-inner relative z-10 mx-auto max-w-4xl px-2 py-12 text-center will-change-transform sm:px-8">
             <span
               aria-hidden="true"
-              className="manifesto-bracket pointer-events-none absolute top-0 left-0 h-4 w-4 border-t border-l border-white/20"
+              className="manifesto-bracket pointer-events-none absolute top-0 left-0 h-5 w-5 border-t border-l border-white/25"
             />
             <span
               aria-hidden="true"
-              className="manifesto-bracket pointer-events-none absolute top-0 right-0 h-4 w-4 border-t border-r border-white/20"
+              className="manifesto-bracket pointer-events-none absolute top-0 right-0 h-5 w-5 border-t border-r border-white/25"
             />
             <span
               aria-hidden="true"
-              className="manifesto-bracket pointer-events-none absolute bottom-0 left-0 h-4 w-4 border-b border-l border-white/20"
+              className="manifesto-bracket pointer-events-none absolute bottom-0 left-0 h-5 w-5 border-b border-l border-white/25"
             />
             <span
               aria-hidden="true"
-              className="manifesto-bracket pointer-events-none absolute right-0 bottom-0 h-4 w-4 border-r border-b border-white/20"
+              className="manifesto-bracket pointer-events-none absolute right-0 bottom-0 h-5 w-5 border-r border-b border-white/25"
             />
 
             <div className="mx-auto mb-10 flex max-w-xs items-center justify-center gap-4">
@@ -1495,22 +1828,22 @@ export default function App() {
             </div>
 
             <blockquote className="font-display text-[clamp(1.7rem,3.75vw,3.55rem)] font-semibold leading-[1.24] tracking-[-0.02em]">
-              <span className="manifesto-word inline-block text-[#222226]">“</span>
+              <span className="manifesto-word inline-block text-[#242429]">“</span>
               {manifestoLeadWords.map((word, idx) => (
                 <span key={`${word}-${idx}`} className="inline-block">
-                  <span className="manifesto-word inline-block will-change-transform text-[#222226]">
+                  <span className="manifesto-word inline-block will-change-transform text-[#242429]">
                     {word}
                   </span>
                   {"\u00A0"}
                 </span>
               ))}
-              <span className="relative inline-block pb-1.5 whitespace-nowrap">
-                <span className="manifesto-word inline-block will-change-transform text-[#222226]">
+              <span className="manifesto-climax-wrap relative inline-block pb-1.5 whitespace-nowrap will-change-transform">
+                <span className="manifesto-word inline-block will-change-transform text-[#242429]">
                   {manifestoEndPhrase}”
                 </span>
                 <span
                   aria-hidden="true"
-                  className="manifesto-underline absolute right-0 bottom-0 left-0 h-[2.5px] origin-left scale-x-0 bg-[#DC2626] shadow-[0_0_16px_rgba(220,38,38,0.8)]"
+                  className="manifesto-underline absolute right-0 bottom-0 left-0 h-[2.5px] origin-left scale-x-0 bg-[#DC2626] shadow-[0_0_20px_rgba(220,38,38,0.88)]"
                 />
               </span>
             </blockquote>
@@ -1526,12 +1859,14 @@ export default function App() {
         </section>
 
         {/* ================================================================
-            CHAPTER 03 — PROVENANCE & ACADEMIC FOUNDATION
+            CHAPTER 03 — ACADEMIC FOUNDATION (STICKY DOSSIER & SPOTLIGHT BIO)
             ================================================================ */}
-        <section className="chapter-trigger relative overflow-hidden bg-[#000000] px-6 pt-32 pb-20 sm:px-10 lg:px-14 lg:pt-40">
+        <section
+          data-chapter="2"
+          className="relative overflow-x-clip bg-[#000000]/82 px-6 pt-32 pb-20 sm:px-10 lg:px-14 lg:pt-40"
+        >
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
-          {/* Monumental Scrubbed Ghost Chapter Numeral */}
           <div
             aria-hidden="true"
             className="ghost-numeral font-display text-stroke-ghost pointer-events-none absolute top-14 right-6 text-[9rem] font-extrabold leading-none select-none sm:right-14 sm:text-[14rem] lg:text-[19rem]"
@@ -1545,7 +1880,7 @@ export default function App() {
             </p>
 
             <div className="mt-14 grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">
-              {/* Left Sticky Architectural Monolith with Live Vertical Crimson Reading Rail */}
+              {/* Left Sticky Institutional Monolith with Live Milestone Indicators */}
               <div className="lg:col-span-5">
                 <div className="lg:sticky lg:top-28">
                   <SpotlightCard className="edu-card overflow-hidden p-8 sm:p-10">
@@ -1554,7 +1889,7 @@ export default function App() {
                       aria-hidden="true"
                       className="absolute top-0 bottom-0 left-0 w-[2px] bg-white/[0.05]"
                     >
-                      <div className="edu-meter h-full w-full origin-top scale-y-0 bg-[#DC2626]" />
+                      <div className="edu-meter h-full w-full origin-top scale-y-0 bg-[#DC2626] shadow-[0_0_12px_rgba(220,38,38,0.6)]" />
                     </div>
 
                     <span
@@ -1566,12 +1901,19 @@ export default function App() {
                       className="pointer-events-none absolute right-3.5 bottom-3.5 h-2.5 w-2.5 border-r border-b border-white/20"
                     />
 
-                    <div className="font-mono-tech text-[10px] tracking-[0.26em] text-[#86868B]">
-                      INSTITUTIONAL RECORD
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="font-mono-tech text-[10px] tracking-[0.26em] text-[#86868B]">
+                        INSTITUTIONAL RECORD
+                      </span>
+                      <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[#DC2626]">
+                        0{activeBioIdx + 1} / 0{profile.academic.biography.length}
+                      </span>
                     </div>
+
                     <h2 className="font-display mt-5 text-3xl font-bold tracking-[-0.025em] text-[#F5F5F7] sm:text-4xl">
                       {profile.academic.institution}
                     </h2>
+
                     <div className="mt-7 space-y-3 border-t border-white/[0.08] pt-6">
                       <p className="text-sm font-medium text-[#F5F5F7] sm:text-base">
                         {profile.academic.degree}
@@ -1580,20 +1922,42 @@ export default function App() {
                         {profile.academic.year}
                       </p>
                     </div>
+
+                    {/* Interactive Milestone Progress Bars */}
+                    <div className="mt-7 flex items-center gap-2">
+                      {profile.academic.biography.map((_, i) => (
+                        <span
+                          key={i}
+                          className={`h-[2px] flex-1 rounded-full transition-all duration-500 ${
+                            i === activeBioIdx
+                              ? "bg-[#DC2626] shadow-[0_0_8px_rgba(220,38,38,0.65)]"
+                              : i < activeBioIdx
+                              ? "bg-white/40"
+                              : "bg-white/10"
+                          }`}
+                        />
+                      ))}
+                    </div>
                   </SpotlightCard>
                 </div>
               </div>
 
-              {/* Right — Word-by-Word Scrubbed Editorial Reading Stage */}
+              {/* Right — Focus-Spotlight Biography Reading Stage */}
               <div className="bio-column space-y-12 lg:col-span-7">
                 {profile.academic.biography.map((paragraph, idx) => (
                   <div
                     key={idx}
-                    className="bio-block grid grid-cols-1 gap-3 sm:grid-cols-12 sm:gap-6"
+                    className="bio-block grid origin-left grid-cols-1 gap-3 will-change-transform sm:grid-cols-12 sm:gap-6"
                   >
-                    <span className="bio-index font-mono-tech pt-2 text-[11px] tracking-[0.24em] text-[#27272A] sm:col-span-2">
-                      0{idx + 1} //
-                    </span>
+                    <div className="flex flex-col gap-2 pt-2 sm:col-span-2">
+                      <span className="bio-index font-mono-tech text-[11px] tracking-[0.24em] text-[#2D2D32]">
+                        0{idx + 1} //
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="bio-micro-bar h-[1px] w-8 origin-left scale-x-0 bg-[#DC2626]"
+                      />
+                    </div>
                     <p className="text-xl leading-[1.68] font-light sm:col-span-10 sm:text-2xl lg:text-[26px]">
                       {paragraph.split(" ").map((word, wIdx, arr) => (
                         <span key={`${idx}-${wIdx}`}>
@@ -1610,21 +1974,32 @@ export default function App() {
             </div>
           </div>
 
-          {/* Bottom of Chapter: Dual Opposing Velocity-Skewed Kinetic Ribbons */}
-          <div className="relative mt-28 space-y-3 overflow-hidden py-8">
+          {/* Interactive Dual Opposing Velocity-Skewed Kinetic Ribbons */}
+          <div className="relative mt-28 space-y-3 overflow-x-clip py-8">
             <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
             <div className="chapter-rule absolute right-0 bottom-0 left-0 h-[1px] origin-right bg-white/[0.08]" />
 
-            {/* Top Ribbon: Architectural Syne Display gliding LEFT */}
             <div
               ref={marqueeTopRef}
+              onMouseEnter={() => {
+                marqueeTopHoverRef.current = true;
+              }}
+              onMouseLeave={() => {
+                marqueeTopHoverRef.current = false;
+              }}
               className="flex w-max items-center will-change-transform"
             >
               {[...profile.academic.interests, ...profile.academic.interests].map(
                 (item, index) => (
                   <span
                     key={`top-${item}-${index}`}
-                    className="font-display inline-flex items-center text-lg font-semibold tracking-[0.04em] whitespace-nowrap text-[#F5F5F7]/85 uppercase sm:text-2xl"
+                    onMouseEnter={(e) =>
+                      acoustics.playSkillHover(
+                        index,
+                        (e.clientX / window.innerWidth - 0.5) * 0.7
+                      )
+                    }
+                    className="font-display inline-flex cursor-default items-center text-lg font-semibold tracking-[0.04em] whitespace-nowrap text-[#F5F5F7]/80 uppercase transition-colors duration-300 hover:text-[#DC2626] sm:text-2xl"
                   >
                     <span>{item}</span>
                     <span className="mx-7 text-[#DC2626]">·</span>
@@ -1633,9 +2008,14 @@ export default function App() {
               )}
             </div>
 
-            {/* Bottom Ribbon: Technical Mono gliding RIGHT */}
             <div
               ref={marqueeBottomRef}
+              onMouseEnter={() => {
+                marqueeBotHoverRef.current = true;
+              }}
+              onMouseLeave={() => {
+                marqueeBotHoverRef.current = false;
+              }}
               className="flex w-max items-center will-change-transform"
             >
               {[
@@ -1644,7 +2024,13 @@ export default function App() {
               ].map((item, index) => (
                 <span
                   key={`bot-${item}-${index}`}
-                  className="font-mono-tech inline-flex items-center text-[11px] tracking-[0.26em] whitespace-nowrap text-[#86868B] uppercase"
+                  onMouseEnter={(e) =>
+                    acoustics.playSkillHover(
+                      index + 3,
+                      (e.clientX / window.innerWidth - 0.5) * 0.7
+                    )
+                  }
+                  className="font-mono-tech inline-flex cursor-default items-center text-[11px] tracking-[0.26em] whitespace-nowrap text-[#86868B] uppercase transition-colors duration-300 hover:text-[#F5F5F7]"
                 >
                   <span>{item}</span>
                   <span className="mx-6 text-white/20">/</span>
@@ -1655,9 +2041,12 @@ export default function App() {
         </section>
 
         {/* ================================================================
-            CHAPTER 04 — HONOURS & THE CREDENTIAL ARCHIVE (CINEMA VAULT)
+            CHAPTER 04 — HONOURS VAULT UNSEAL & GYROSCOPIC ASTROLABE
             ================================================================ */}
-        <section className="chapter-trigger relative overflow-hidden px-6 py-32 sm:px-10 lg:px-14 lg:py-40">
+        <section
+          data-chapter="3"
+          className="relative overflow-x-clip bg-[#000000]/75 px-6 py-32 sm:px-10 lg:px-14 lg:py-40"
+        >
           <div
             aria-hidden="true"
             className="ghost-numeral font-display text-stroke-ghost pointer-events-none absolute top-14 right-6 text-[9rem] font-extrabold leading-none select-none sm:right-14 sm:text-[14rem] lg:text-[19rem]"
@@ -1670,50 +2059,80 @@ export default function App() {
               {profile.honours.eyebrow}
             </p>
 
-            {/* Flagship Distinction Centerpiece — Theatrical Aperture Vault Monolith */}
-            <div className="flagship-card relative mt-14 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0A0A0A] p-8 will-change-transform sm:p-14 lg:p-20">
-              {/* Scrubbed 1px Crimson Laser Top Hairline */}
+            {/* Vault Shutter Stage */}
+            <div className="vault-stage relative mt-14 overflow-hidden rounded-2xl">
+              {/* Scrubbed Obsidian Shutter Doors parting from center */}
               <div
                 aria-hidden="true"
-                className="flagship-laser absolute top-0 right-0 left-0 h-[1.5px] origin-left bg-[#DC2626]"
+                className="vault-door-left pointer-events-none absolute inset-y-0 left-0 z-20 w-1/2 border-r border-white/[0.06] bg-[#050506]"
+              />
+              <div
+                aria-hidden="true"
+                className="vault-door-right pointer-events-none absolute inset-y-0 right-0 z-20 w-1/2 border-l border-white/[0.06] bg-[#050506]"
+              />
+              <div
+                aria-hidden="true"
+                className="vault-seam pointer-events-none absolute inset-y-0 left-1/2 z-30 w-[1.5px] -translate-x-1/2 origin-center bg-[#DC2626] shadow-[0_0_24px_rgba(220,38,38,0.9)]"
               />
 
-              {/* Scrubbed Diagonal Specular Cinema Sheen */}
+              {/* Flagship Distinction Monolith */}
               <div
-                aria-hidden="true"
-                className="flagship-sheen pointer-events-none absolute -top-1/2 left-0 h-[220%] w-40 rotate-[24deg] bg-gradient-to-r from-transparent via-white/[0.045] to-transparent"
-              />
-
-              {/* Scrubbed Horizontal-Parallax Oversized YIP 6.0 Watermark */}
-              <div
-                aria-hidden="true"
-                className="yip-watermark font-display pointer-events-none absolute -right-4 -bottom-10 text-[7rem] font-extrabold leading-none tracking-[-0.04em] text-white/[0.035] will-change-transform select-none sm:text-[11.5rem] lg:text-[16rem]"
+                ref={flagshipCardRef}
+                onMouseMove={handleFlagshipMove}
+                onMouseLeave={handleFlagshipLeave}
+                style={{ "--vx": "50%", "--vy": "50%" }}
+                className="flagship-card relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0A0A0A] p-8 will-change-transform sm:p-14 lg:p-20"
               >
-                {profile.honours.flagship.watermark}
-              </div>
+                {/* Brushed-obsidian cursor caustic sheen */}
+                <div
+                  aria-hidden="true"
+                  className="vault-caustic pointer-events-none absolute inset-0"
+                />
 
-              <div className="relative z-10 max-w-3xl">
-                <div className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.1] bg-[#111111] px-4 py-1.5">
-                  <span className="relative flex h-2 w-2 items-center justify-center">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#DC2626] opacity-75" />
-                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
-                  </span>
-                  <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#F5F5F7]">
-                    {profile.honours.flagship.badge}
-                  </span>
+                {/* Scrubbed 1px Crimson Laser Top Hairline */}
+                <div
+                  aria-hidden="true"
+                  className="flagship-laser absolute top-0 right-0 left-0 h-[1.5px] origin-left bg-[#DC2626] shadow-[0_0_16px_rgba(220,38,38,0.75)]"
+                />
+
+                {/* Scrubbed Diagonal Specular Cinema Sheen */}
+                <div
+                  aria-hidden="true"
+                  className="flagship-sheen pointer-events-none absolute -top-1/2 left-0 h-[220%] w-40 rotate-[24deg] bg-gradient-to-r from-transparent via-white/[0.055] to-transparent"
+                />
+
+                {/* Scroll + Cursor Parallax Giant YIP 6.0 Watermark */}
+                <div
+                  ref={watermarkRef}
+                  aria-hidden="true"
+                  className="yip-watermark font-display pointer-events-none absolute -right-4 -bottom-10 text-[7rem] font-extrabold leading-none tracking-[-0.04em] text-white/[0.04] will-change-transform select-none sm:text-[11.5rem] lg:text-[16rem]"
+                >
+                  {profile.honours.flagship.watermark}
                 </div>
 
-                <h2 className="font-display mt-8 text-3xl font-bold tracking-[-0.025em] text-[#F5F5F7] sm:text-5xl lg:text-6xl">
-                  {profile.honours.flagship.title}
-                </h2>
+                <div className="relative z-10 max-w-3xl">
+                  <div className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.1] bg-[#111111] px-4 py-1.5">
+                    <span className="relative flex h-2 w-2 items-center justify-center">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#DC2626] opacity-75" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
+                    </span>
+                    <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#F5F5F7]">
+                      {profile.honours.flagship.badge}
+                    </span>
+                  </div>
 
-                <p className="mt-6 text-base leading-relaxed text-[#86868B] sm:text-lg lg:text-xl">
-                  {profile.honours.flagship.description}
-                </p>
+                  <h2 className="font-display mt-8 text-3xl font-bold tracking-[-0.025em] text-[#F5F5F7] sm:text-5xl lg:text-6xl">
+                    {profile.honours.flagship.title}
+                  </h2>
+
+                  <p className="mt-6 text-base leading-relaxed text-[#86868B] sm:text-lg lg:text-xl">
+                    {profile.honours.flagship.description}
+                  </p>
+                </div>
               </div>
             </div>
 
-            {/* The Credential Archive — Museum-Grade Exhibition Plate */}
+            {/* Credential Archive Exhibition Plate */}
             <div
               className={`archive-grid mt-10 grid grid-cols-1 gap-6 ${
                 profile.honours.archive.length === 1
@@ -1727,6 +2146,7 @@ export default function App() {
                 return (
                   <SpotlightCard
                     key={item.id}
+                    cursorLabel={hasImage ? "INSPECT" : undefined}
                     className={`archive-card p-7 sm:p-10 ${
                       hasImage ? "cursor-pointer" : ""
                     }`}
@@ -1751,7 +2171,7 @@ export default function App() {
                         isSingle ? "lg:flex-row lg:items-center lg:gap-12" : ""
                       }`}
                     >
-                      {/* Image or Engraved Slow-Orbiting Monochrome Archival Seal */}
+                      {/* Upgraded 3-Ring Gyroscopic Archival Astrolabe */}
                       <div
                         className={`relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-xl border border-white/[0.07] bg-[#0E0E10] ${
                           isSingle ? "w-full lg:w-[390px] lg:shrink-0" : "w-full"
@@ -1765,7 +2185,8 @@ export default function App() {
                           />
                         ) : (
                           <div className="relative flex flex-col items-center justify-center gap-3 px-6 text-center">
-                            <div className="relative flex h-24 w-24 items-center justify-center">
+                            <div className="relative flex h-28 w-28 items-center justify-center transition-transform duration-700 group-hover:scale-105">
+                              {/* Outer Precision Ring */}
                               <svg
                                 viewBox="0 0 100 100"
                                 className="animate-slow-orbit absolute inset-0 h-full w-full"
@@ -1774,13 +2195,14 @@ export default function App() {
                                 <circle
                                   cx="50"
                                   cy="50"
-                                  r="46"
+                                  r="47"
                                   fill="none"
-                                  stroke="rgba(255,255,255,0.12)"
-                                  strokeWidth="0.75"
+                                  stroke="rgba(255,255,255,0.14)"
+                                  strokeWidth="0.7"
                                   strokeDasharray="3 5"
                                 />
                               </svg>
+                              {/* Middle Counter-Rotating Crimson Arc Ring */}
                               <svg
                                 viewBox="0 0 100 100"
                                 className="animate-slow-orbit-reverse absolute inset-2 h-[calc(100%-16px)] w-[calc(100%-16px)]"
@@ -1791,10 +2213,26 @@ export default function App() {
                                   cy="50"
                                   r="44"
                                   fill="none"
-                                  stroke="rgba(220,38,38,0.28)"
-                                  strokeWidth="0.75"
-                                  strokeDasharray="16 28"
+                                  stroke="rgba(220,38,38,0.34)"
+                                  strokeWidth="0.85"
+                                  strokeDasharray="18 24"
                                 />
+                              </svg>
+                              {/* Inner Fast Satellite Ring */}
+                              <svg
+                                viewBox="0 0 100 100"
+                                className="animate-slow-orbit-fast absolute inset-4 h-[calc(100%-32px)] w-[calc(100%-32px)]"
+                                aria-hidden="true"
+                              >
+                                <circle
+                                  cx="50"
+                                  cy="50"
+                                  r="42"
+                                  fill="none"
+                                  stroke="rgba(245,245,247,0.18)"
+                                  strokeWidth="0.65"
+                                />
+                                <circle cx="50" cy="8" r="2.6" fill="#DC2626" />
                               </svg>
                               <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/[0.15] bg-[#0A0A0A]">
                                 <Award className="h-5 w-5 text-[#F5F5F7]/85" />
@@ -1847,14 +2285,24 @@ export default function App() {
 
         {/* ================================================================
             CHAPTER 05 — DOMAINS OF INQUIRY
-            DESKTOP: PINNED HORIZONTAL CINEMA GALLERY
-            MOBILE: SCRUBBED STACKING DEPTH DECK
+            DESKTOP: 3D CURVED CINEMA RUNWAY
+            MOBILE: STICKY 3D CARD-STACK DECK
             ================================================================ */}
-        <section className="chapter-domains chapter-trigger relative overflow-hidden bg-[#000000] py-24 lg:flex lg:min-h-screen lg:flex-col lg:justify-center lg:pt-24 lg:pb-10">
+        <section
+          data-chapter="4"
+          className="chapter-domains relative overflow-x-clip bg-[#000000]/80 py-24 lg:flex lg:min-h-screen lg:flex-col lg:justify-center lg:pt-24 lg:pb-10"
+        >
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
-          {/* Header Bar & Live Horizontal Progress Readout */}
-          <div className="mx-auto w-full max-w-[1380px] px-6 sm:px-10 lg:px-14">
+          {/* Desktop Giant Counter-Parallax Background Typography */}
+          <div
+            aria-hidden="true"
+            className="domains-bg-word font-display text-stroke-ghost pointer-events-none absolute top-1/2 left-0 hidden -translate-y-1/2 text-[16vw] font-extrabold whitespace-nowrap tracking-[-0.04em] opacity-60 select-none lg:block"
+          >
+            DOMAINS
+          </div>
+
+          <div className="relative z-10 mx-auto w-full max-w-[1380px] px-6 sm:px-10 lg:px-14">
             <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
               <div className="max-w-2xl">
                 <p className="reveal-up font-mono-tech text-[11px] tracking-[0.28em] text-[#86868B]">
@@ -1865,35 +2313,58 @@ export default function App() {
                 </p>
               </div>
 
-              {/* Desktop Active Domain Counter & Scrubbed Track */}
-              <div className="hidden items-center gap-5 lg:flex">
-                <span className="font-mono-tech text-xs tracking-[0.26em] text-[#F5F5F7]">
-                  {formattedDomainIdx}
-                  <span className="text-[#86868B]"> / {totalDomains}</span>
-                </span>
-                <div className="h-[1.5px] w-44 overflow-hidden bg-white/[0.1]">
+              {/* Desktop Active Domain Counter, Jump Dots & Leading-Tip Progress Track */}
+              <div className="hidden flex-col items-end gap-3 lg:flex">
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2">
+                    {profile.domains.categories.map((cat, idx) => {
+                      const active = idx + 1 === activeDomainIdx;
+                      return (
+                        <button
+                          key={cat.index}
+                          type="button"
+                          data-cursor="JUMP"
+                          onClick={() => handleJumpToDomain(idx)}
+                          aria-label={`Jump to domain ${cat.index}: ${cat.title}`}
+                          className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${
+                            active
+                              ? "w-5 bg-[#DC2626] shadow-[0_0_8px_rgba(220,38,38,0.85)]"
+                              : "w-1.5 bg-white/25 hover:bg-white/60"
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <span className="font-mono-tech text-xs tracking-[0.26em] text-[#F5F5F7]">
+                    {formattedDomainIdx}
+                    <span className="text-[#86868B]"> / {totalDomains}</span>
+                  </span>
+                </div>
+                <div className="relative h-[1.5px] w-48 overflow-visible bg-white/[0.1]">
                   <div
                     ref={domainsProgressRef}
-                    className="h-full w-full origin-left scale-x-0 bg-[#DC2626]"
-                  />
+                    className="relative h-full w-full origin-left scale-x-0 bg-[#DC2626]"
+                  >
+                    <span className="absolute top-1/2 right-0 h-1.5 w-1.5 translate-x-1/2 -translate-y-1/2 rounded-full bg-[#F5F5F7] shadow-[0_0_8px_rgba(220,38,38,0.95)]" />
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Horizontal Gallery Track (Desktop) / Stacking Depth Deck (Mobile) */}
-          <div className="mt-12 px-6 sm:px-10 lg:mt-14 lg:px-14">
+          {/* 3D Curved Gallery Track (Desktop) / Sticky 3D Stacked Deck (Mobile) */}
+          <div className="relative z-10 mt-12 px-6 sm:px-10 lg:mt-14 lg:px-14">
             <div
               ref={domainsTrackRef}
               className="flex flex-col gap-6 will-change-transform lg:w-max lg:flex-row lg:gap-8"
             >
-              {profile.domains.categories.map((cat) => (
+              {profile.domains.categories.map((cat, cIdx) => (
                 <div
                   key={cat.index}
-                  className="domain-panel w-full will-change-transform lg:w-[490px] lg:shrink-0"
+                  style={{ top: `calc(4.75rem + ${cIdx * 10}px)` }}
+                  className="domain-panel sticky w-full will-change-transform lg:static lg:w-[490px] lg:shrink-0"
                 >
-                  <SpotlightCard className="relative h-full overflow-hidden p-8 sm:p-10 lg:min-h-[410px]">
-                    {/* Inner Parallax Ghost Index Numeral */}
+                  <SpotlightCard className="monolith-shadow relative h-full overflow-hidden p-6 sm:p-10 lg:min-h-[410px]">
                     <div
                       aria-hidden="true"
                       className="domain-ghost-num font-display text-stroke-ghost pointer-events-none absolute -right-3 -bottom-8 text-[9.5rem] font-extrabold leading-none select-none"
@@ -1914,11 +2385,17 @@ export default function App() {
                           {cat.title}
                         </h3>
 
-                        <div className="mt-7 flex flex-wrap gap-2">
-                          {cat.items.map((skill) => (
+                        <div className="mt-6 flex flex-wrap gap-2">
+                          {cat.items.map((skill, sIdx) => (
                             <span
                               key={skill}
-                              className="rounded-md border border-white/[0.08] bg-[#111111]/88 px-3 py-1.5 font-mono-tech text-[11px] text-[#F5F5F7]/88 transition-colors duration-300 hover:border-white/[0.24] hover:text-white"
+                              onMouseEnter={(e) =>
+                                acoustics.playSkillHover(
+                                  sIdx + cIdx,
+                                  (e.clientX / window.innerWidth - 0.5) * 0.65
+                                )
+                              }
+                              className="cursor-default rounded-md border border-white/[0.08] bg-[#111111]/88 px-3 py-1.5 font-mono-tech text-[11px] text-[#F5F5F7]/88 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#DC2626]/45 hover:text-white"
                             >
                               {skill}
                             </span>
@@ -1940,76 +2417,34 @@ export default function App() {
         </section>
 
         {/* ================================================================
-            CHAPTER 06 — AUTONOMOUS SYSTEMS & VENTURE IDEATION
+            CHAPTER 06 — AUTONOMOUS SWARM & VENTURE CURTAIN INDEX
             ================================================================ */}
-        <section className="chapter-trigger relative bg-[#000000]">
+        <section data-chapter="5" className="relative overflow-x-clip bg-[#000000]/80">
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
           {/* Part A — Autonomous & Defence Systems */}
           <div className="telemetry-grid-bg telemetry-parallax relative overflow-hidden px-6 py-32 sm:px-10 lg:px-14 lg:py-40">
-            {/* Continuous Horizontal Telemetry Scan Hairline */}
+            {/* Viewport-gated micro-UAV boids simulation */}
+            <SwarmCanvas />
+
             <div
               aria-hidden="true"
               className="animate-telemetry-scan pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/22 to-transparent"
             />
 
-            {/* Minimal Aerospace Vector Azimuth Reticle in Corner Backdrop */}
             <svg
               aria-hidden="true"
               viewBox="0 0 420 420"
               className="pointer-events-none absolute -top-20 -right-24 h-[380px] w-[380px] opacity-70 sm:h-[460px] sm:w-[460px] lg:right-8 lg:h-[520px] lg:w-[520px]"
             >
-              <circle
-                cx="210"
-                cy="210"
-                r="195"
-                fill="none"
-                stroke="rgba(255,255,255,0.045)"
-                strokeWidth="1"
-              />
-              <circle
-                cx="210"
-                cy="210"
-                r="138"
-                fill="none"
-                stroke="rgba(255,255,255,0.04)"
-                strokeWidth="1"
-                strokeDasharray="3 7"
-              />
-              <circle
-                cx="210"
-                cy="210"
-                r="76"
-                fill="none"
-                stroke="rgba(255,255,255,0.04)"
-                strokeWidth="1"
-              />
-              <line
-                x1="15"
-                y1="210"
-                x2="405"
-                y2="210"
-                stroke="rgba(255,255,255,0.035)"
-                strokeWidth="1"
-              />
-              <line
-                x1="210"
-                y1="15"
-                x2="210"
-                y2="405"
-                stroke="rgba(255,255,255,0.035)"
-                strokeWidth="1"
-              />
-              <g className="animate-slow-orbit origin-center" style={{ transformOrigin: "210px 210px" }}>
-                <line
-                  x1="210"
-                  y1="210"
-                  x2="210"
-                  y2="18"
-                  stroke="rgba(220,38,38,0.45)"
-                  strokeWidth="1"
-                />
-                <circle cx="210" cy="76" r="2.5" fill="rgba(220,38,38,0.65)" />
+              <circle cx="210" cy="210" r="195" fill="none" stroke="rgba(255,255,255,0.045)" strokeWidth="1" />
+              <circle cx="210" cy="210" r="138" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="1" strokeDasharray="3 7" />
+              <circle cx="210" cy="210" r="76" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
+              <line x1="15" y1="210" x2="405" y2="210" stroke="rgba(255,255,255,0.035)" strokeWidth="1" />
+              <line x1="210" y1="15" x2="210" y2="405" stroke="rgba(255,255,255,0.035)" strokeWidth="1" />
+              <g className="animate-slow-orbit" style={{ transformOrigin: "210px 210px" }}>
+                <line x1="210" y1="210" x2="210" y2="18" stroke="rgba(220,38,38,0.48)" strokeWidth="1" />
+                <circle cx="210" cy="76" r="2.5" fill="rgba(220,38,38,0.75)" />
               </g>
             </svg>
 
@@ -2029,29 +2464,43 @@ export default function App() {
                     key={card.code}
                     className={idx % 2 === 1 ? "autonomous-col-offset" : ""}
                   >
-                    <SpotlightCard className="autonomous-card h-full p-8 sm:p-11">
-                      {/* Precision Corner Target Brackets */}
+                    <SpotlightCard className="autonomous-card h-full overflow-hidden">
+                      {/* Animated 4-Corner Crosshair Lock-On Brackets framing card perimeter */}
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute top-3.5 left-3.5 h-3 w-3 border-t border-l border-white/10 transition-colors duration-500 group-hover:border-white/45"
+                        className="lock-tl pointer-events-none absolute top-3 left-3 h-3 w-3 border-t border-l border-white/25 transition-colors duration-500 group-hover:border-[#DC2626]/80"
                       />
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute right-3.5 bottom-3.5 h-3 w-3 border-r border-b border-white/10 transition-colors duration-500 group-hover:border-[#DC2626]/75"
+                        className="lock-tr pointer-events-none absolute top-3 right-3 h-3 w-3 border-t border-r border-white/25 transition-colors duration-500 group-hover:border-[#DC2626]/80"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="lock-bl pointer-events-none absolute bottom-3 left-3 h-3 w-3 border-b border-l border-white/25 transition-colors duration-500 group-hover:border-[#DC2626]/80"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="lock-br pointer-events-none absolute right-3 bottom-3 h-3 w-3 border-r border-b border-white/25 transition-colors duration-500 group-hover:border-[#DC2626]/80"
                       />
 
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono-tech text-[10px] tracking-[0.26em] text-[#86868B]">
-                          {card.code}
-                        </span>
-                        <span className="h-[2px] w-5 bg-white/[0.1] transition-all duration-500 group-hover:w-8 group-hover:bg-[#DC2626]/80" />
+                      <div className="p-8 sm:p-11">
+                        <div className="flex items-center justify-between">
+                          <span className="inline-flex items-center gap-2 font-mono-tech text-[10px] tracking-[0.26em] text-[#86868B]">
+                            <span className="relative flex h-1.5 w-1.5">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#DC2626] opacity-55" />
+                              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#DC2626]/85" />
+                            </span>
+                            {card.code}
+                          </span>
+                          <span className="h-[2px] w-5 bg-white/[0.1] transition-all duration-500 group-hover:w-8 group-hover:bg-[#DC2626]/80" />
+                        </div>
+                        <h3 className="font-display mt-6 text-xl font-bold tracking-[-0.015em] text-[#F5F5F7] sm:text-2xl">
+                          {card.title}
+                        </h3>
+                        <p className="mt-4 text-sm leading-relaxed text-[#86868B] sm:text-base">
+                          {card.description}
+                        </p>
                       </div>
-                      <h3 className="font-display mt-6 text-xl font-bold tracking-[-0.015em] text-[#F5F5F7] sm:text-2xl">
-                        {card.title}
-                      </h3>
-                      <p className="mt-4 text-sm leading-relaxed text-[#86868B] sm:text-base">
-                        {card.description}
-                      </p>
                     </SpotlightCard>
                   </div>
                 ))}
@@ -2059,7 +2508,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* Part B — Venture & Ideation (Kinetic Full-Width Velvet Editorial Index) */}
+          {/* Part B — Venture & Ideation (Kinetic Curtain Rows) */}
           <div className="relative overflow-hidden px-6 py-32 sm:px-10 lg:px-14 lg:py-40">
             <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
@@ -2087,26 +2536,25 @@ export default function App() {
                     onMouseEnter={(e) => {
                       const pan =
                         typeof window !== "undefined"
-                          ? (e.clientX / window.innerWidth - 0.5) * 0.5
+                          ? (e.clientX / window.innerWidth - 0.5) * 0.55
                           : 0;
                       acoustics.playHover(pan);
                     }}
                     className="venture-item group relative grid grid-cols-1 gap-4 overflow-hidden px-3 py-10 transition-colors duration-500 sm:grid-cols-12 sm:items-baseline sm:gap-8 sm:px-6 sm:py-12"
                   >
-                    {/* Velvet Obsidian Hover Sweep Curtain */}
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 origin-bottom scale-y-0 bg-white/[0.025] transition-transform duration-500 ease-out group-hover:scale-y-100"
+                      className="pointer-events-none absolute inset-0 origin-bottom scale-y-0 bg-white/[0.028] transition-transform duration-500 ease-out group-hover:scale-y-100"
                     />
-                    <div className="venture-line absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.09] transition-colors duration-500 group-hover:bg-white/[0.24]" />
+                    <div className="venture-line absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.09] transition-colors duration-500 group-hover:bg-[#DC2626]/55" />
 
                     <div className="venture-num relative z-10 flex items-center gap-3.5 sm:col-span-2">
                       <span className="h-1.5 w-1.5 rounded-full bg-white/20 transition-all duration-300 group-hover:scale-125 group-hover:bg-[#DC2626]" />
-                      <span className="font-display text-2xl font-bold tracking-[-0.02em] text-[#2D2D32] transition-colors duration-400 group-hover:text-[#F5F5F7] sm:text-3xl">
+                      <span className="venture-num-fill font-display text-3xl font-bold tracking-[-0.02em] sm:text-4xl">
                         {pillar.number}
                       </span>
                     </div>
-                    <h3 className="venture-body font-display relative z-10 text-xl font-bold tracking-[-0.015em] text-[#F5F5F7] transition-transform duration-500 group-hover:translate-x-2 sm:col-span-4 sm:text-2xl">
+                    <h3 className="venture-body font-display relative z-10 text-xl font-bold tracking-[-0.015em] text-[#F5F5F7] transition-transform duration-500 group-hover:translate-x-2.5 sm:col-span-4 sm:text-2xl">
                       {pillar.title}
                     </h3>
                     <p className="venture-body relative z-10 text-sm leading-relaxed text-[#86868B] transition-colors duration-500 group-hover:text-[#C8C8CE] sm:col-span-6 sm:text-base">
@@ -2121,9 +2569,12 @@ export default function App() {
         </section>
 
         {/* ================================================================
-            CHAPTER 07 — DISCIPLINE, PURSUIT & CONVERGING CINEMA FINALE
+            CHAPTER 07 — DISCIPLINE, PURSUIT & MONUMENTAL FINALE
             ================================================================ */}
-        <section className="chapter-trigger relative overflow-hidden bg-[#000000] px-6 pt-32 pb-16 sm:px-10 lg:px-14 lg:pt-40">
+        <section
+          data-chapter="6"
+          className="relative overflow-x-clip bg-[#000000]/82 px-6 pt-32 pb-16 sm:px-10 lg:px-14 lg:pt-40"
+        >
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
           <div className="mx-auto max-w-[1360px]">
@@ -2131,71 +2582,40 @@ export default function App() {
               {profile.pursuit.eyebrow}
             </p>
 
-            {/* Featured Prominent Pair: Chess & Badminton */}
+            {/* Featured Pair: Interactive Chess Matrix & Stroke-Drawn Badminton */}
             <div className="featured-pursuit-grid mt-14 grid grid-cols-1 gap-6 lg:grid-cols-2">
-              {/* Chess — Strategic Foresight */}
-              <SpotlightCard className="chess-card overflow-hidden p-8 sm:p-11">
-                <div
-                  aria-hidden="true"
-                  className="chess-hairline-grid pointer-events-none absolute inset-0 opacity-[0.045] transition-opacity duration-500 group-hover:opacity-[0.11]"
-                />
-                {/* Minimal Architectural Chess Coordinate Micro-Rail */}
-                <div
-                  aria-hidden="true"
-                  className="font-mono-tech pointer-events-none absolute right-6 bottom-3 hidden gap-3.5 text-[8px] tracking-[0.2em] text-white/15 transition-colors duration-500 group-hover:text-white/30 sm:flex"
-                >
-                  <span>A</span>
-                  <span>B</span>
-                  <span>C</span>
-                  <span>D</span>
-                  <span>E</span>
-                  <span>F</span>
-                  <span>G</span>
-                  <span>H</span>
-                </div>
+              <ChessMatrixCard
+                title={profile.pursuit.featured[0].title}
+                subtitle={profile.pursuit.featured[0].subtitle}
+                description={profile.pursuit.featured[0].description}
+              />
 
-                <div className="relative z-10">
-                  <span className="font-mono-tech text-[10px] tracking-[0.26em] text-[#86868B]">
-                    DISCIPLINE // 01
-                  </span>
-                  <h3 className="font-display mt-5 text-2xl font-bold tracking-[-0.02em] text-[#F5F5F7] sm:text-3xl">
-                    {profile.pursuit.featured[0].title}{" "}
-                    <span className="font-normal text-[#86868B]">
-                      — {profile.pursuit.featured[0].subtitle}
-                    </span>
-                  </h3>
-                  <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#86868B] sm:text-base">
-                    {profile.pursuit.featured[0].description}
-                  </p>
-                </div>
-              </SpotlightCard>
-
-              {/* Badminton — Velocity & Precision */}
               <SpotlightCard className="badminton-card overflow-hidden p-8 sm:p-11">
-                {/* Automated scroll-triggered diagonal velocity beam */}
                 <div
                   aria-hidden="true"
-                  className="badminton-scroll-sweep pointer-events-none absolute -top-1/2 left-0 h-[220%] w-28 rotate-[28deg] bg-gradient-to-r from-transparent via-white/[0.085] to-transparent"
+                  className="badminton-scroll-sweep pointer-events-none absolute -top-1/2 left-0 h-[220%] w-28 rotate-[28deg] bg-gradient-to-r from-transparent via-white/[0.09] to-transparent"
                 />
-                {/* Interactive hover kinetic diagonal light-sweep line */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-1/2 -left-1/2 h-[220%] w-28 -translate-x-full rotate-[28deg] bg-gradient-to-r from-transparent via-white/[0.11] to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[740%]"
+                  className="pointer-events-none absolute -top-1/2 -left-1/2 h-[220%] w-28 -translate-x-full rotate-[28deg] bg-gradient-to-r from-transparent via-white/[0.12] to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[740%]"
                 />
-                {/* Subtle Geometric Diagonal Trajectory Hairline */}
+                {/* Scroll-scrubbed parabolic SVG trajectory stroke */}
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 400 220"
-                  className="pointer-events-none absolute right-0 bottom-0 h-44 w-72 opacity-25 transition-opacity duration-500 group-hover:opacity-55"
+                  className="pointer-events-none absolute right-0 bottom-0 h-44 w-72 opacity-55 transition-opacity duration-500 group-hover:opacity-85"
                 >
                   <path
-                    d="M 20 205 Q 200 45 390 24"
+                    className="badminton-arc-path"
+                    d="M 20 205 Q 200 45 386 25"
                     fill="none"
-                    stroke="rgba(255,255,255,0.28)"
-                    strokeWidth="1"
-                    strokeDasharray="4 6"
+                    stroke="rgba(245,245,247,0.42)"
+                    strokeWidth="1.2"
+                    strokeDasharray="440"
+                    strokeDashoffset="440"
                   />
-                  <circle cx="386" cy="25" r="2.5" fill="#DC2626" />
+                  <circle cx="386" cy="25" r="3" fill="#DC2626" />
+                  <circle cx="386" cy="25" r="8" fill="none" stroke="rgba(220,38,38,0.45)" strokeWidth="0.8" />
                 </svg>
 
                 <div className="relative z-10">
@@ -2235,15 +2655,21 @@ export default function App() {
               ))}
             </div>
 
-            {/* Correspondence Finale — Monumental Opposing Convergence */}
+            {/* Monumental Correspondence Finale */}
             <div className="finale-block relative mt-36 pt-28">
               <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
-              <p className="reveal-up font-mono-tech text-[11px] tracking-[0.28em] text-[#86868B]">
+              {/* Expanding Radial Crimson Horizon Glow */}
+              <div
+                aria-hidden="true"
+                className="finale-horizon-glow pointer-events-none absolute -top-12 left-1/2 h-[340px] w-[720px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(220,38,38,0.11)_0%,rgba(220,38,38,0.03)_42%,transparent_72%)]"
+              />
+
+              <p className="reveal-up relative z-10 font-mono-tech text-[11px] tracking-[0.28em] text-[#86868B]">
                 {profile.correspondence.eyebrow}
               </p>
 
-              <h2 className="font-display mt-7 text-[clamp(2.45rem,7vw,6.35rem)] font-extrabold leading-[0.96] tracking-[-0.035em] text-[#F5F5F7]">
+              <h2 className="font-display relative z-10 mt-7 text-[clamp(2.45rem,7vw,6.35rem)] font-extrabold leading-[0.96] tracking-[-0.035em] text-[#F5F5F7]">
                 <span className="block overflow-hidden">
                   <span className="finale-line-left block will-change-transform">
                     LET&apos;S BUILD
@@ -2254,15 +2680,19 @@ export default function App() {
                     WHAT&apos;S NEXT.
                     <span
                       aria-hidden="true"
-                      className="finale-underline absolute right-0 -bottom-1 left-0 h-[3px] origin-left scale-x-0 bg-[#DC2626] shadow-[0_0_16px_rgba(220,38,38,0.65)]"
+                      className="finale-underline absolute right-0 -bottom-1 left-0 h-[3px] origin-left scale-x-0 bg-[#DC2626] shadow-[0_0_20px_rgba(220,38,38,0.75)]"
                     />
                   </span>
                 </span>
               </h2>
 
-              <div className="contact-grid mt-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="contact-grid relative z-10 mt-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {profile.correspondence.links.map((link) => (
-                  <SpotlightCard key={link.id} className="contact-card p-6">
+                  <SpotlightCard
+                    key={link.id}
+                    cursorLabel="OPEN"
+                    className="contact-card p-6"
+                  >
                     <div className="flex h-full flex-col justify-between">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono-tech text-[10px] tracking-[0.22em] text-[#86868B] uppercase">
@@ -2272,10 +2702,11 @@ export default function App() {
                           {link.id === "email" && (
                             <button
                               type="button"
+                              data-cursor="COPY"
                               onClick={handleCopyEmail}
                               onMouseEnter={() => acoustics.playHover(-0.25)}
                               aria-label="Copy email address"
-                              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.1] bg-[#111111] px-2.5 py-1 font-mono-tech text-[10px] tracking-[0.14em] text-[#86868B] transition-colors hover:border-white/[0.25] hover:text-[#F5F5F7]"
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.1] bg-[#111111] px-2.5 py-1 font-mono-tech text-[10px] tracking-[0.14em] text-[#86868B] transition-all duration-300 hover:border-white/[0.25] hover:text-[#F5F5F7]"
                             >
                               {copied ? (
                                 <>
@@ -2304,7 +2735,9 @@ export default function App() {
                           className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-[#F5F5F7] transition-colors hover:text-white"
                         >
                           <span className="truncate">{link.value}</span>
-                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#86868B] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#F5F5F7]" />
+                          <Magnetic strength={0.35}>
+                            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#86868B] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#DC2626]" />
+                          </Magnetic>
                         </a>
                       </div>
                     </div>
@@ -2312,8 +2745,7 @@ export default function App() {
                 ))}
               </div>
 
-              {/* Minimal footer line */}
-              <footer className="mt-20 flex flex-col items-start justify-between gap-4 border-t border-white/[0.06] pt-8 sm:flex-row sm:items-center">
+              <footer className="relative z-10 mt-20 flex flex-col items-start justify-between gap-4 border-t border-white/[0.06] pt-8 sm:flex-row sm:items-center">
                 <p className="font-mono-tech text-[11px] tracking-[0.16em] text-[#86868B]">
                   {profile.correspondence.footer}
                 </p>
