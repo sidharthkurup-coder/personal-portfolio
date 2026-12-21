@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: "Syne", "Inter", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    background-color: #000000;
+    color: #f5f5f7;
+    font-family: var(--font-sans);
+    scrollbar-width: thin;
+    scrollbar-color: #1a1a1a #000000;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-color: #000000;
+    color: #f5f5f7;
+    overflow-x: hidden;
+    margin: 0;
+  }
+
+  /* Sinking invisible scrollbar (WebKit) */
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #000000;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #1a1a1a;
+    border-radius: 2px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #333333;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+}
+
+/* 3% subtle SVG film-grain overlay */
+.film-grain-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 90;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* Architectural full-bleed studio edge dissolve (Hero — UNCHANGED) */
+.portrait-cinema-dissolve {
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0%, #000000 10%, #000000 78%, transparent 100%),
+    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.55) 14%, #000000 32%, #000000 94%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0%, #000000 10%, #000000 78%, transparent 100%),
+    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.55) 14%, #000000 32%, #000000 94%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* Subtle telemetry grid for Chapter 06 Part A */
+.telemetry-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Subtle 8x8 architectural chess grid */
+.chess-hairline-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.25) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.25) 1px, transparent 1px);
+  background-size: 12.5% 12.5%;
+}
+
+/* Monumental architectural outline stroke numeral */
+.text-stroke-ghost {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.075);
+}
+
+/* Telemetry horizontal scanner hairline */
+@keyframes telemetry-scan {
+  0% {
+    transform: translateY(-10%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.48;
+  }
+  85% {
+    opacity: 0.48;
+  }
+  100% {
+    transform: translateY(110%);
+    opacity: 0;
+  }
+}
+
+.animate-telemetry-scan {
+  animation: telemetry-scan 8s linear infinite;
+}
+
+/* Slow precision radar azimuth & archival seal rotation */
+@keyframes slow-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-slow-orbit {
+  animation: slow-orbit 26s linear infinite;
+}
+
+.animate-slow-orbit-reverse {
+  animation: slow-orbit 38s linear infinite reverse;
+}
+
+/* Subtle acoustic equalizer micro-bars inside AUDIO // ON toggle */
+@keyframes eq-bar {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar-1 {
+  animation: eq-bar 0.72s ease-in-out infinite;
+}
+.eq-bar-2 {
+  animation: eq-bar 0.56s ease-in-out 0.16s infinite;
+}
+.eq-bar-3 {
+  animation: eq-bar 0.82s ease-in-out 0.32s infinite;
+}
+
+/* Scroll cue hairline pulse */
+@keyframes scroll-cue-drop {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(160%);
+    opacity: 0;
+  }
+}
+
+.animate-scroll-cue {
+  animation: scroll-cue-drop 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Perspective container helper */
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-telemetry-scan,
+  .animate-slow-orbit,
+  .animate-slow-orbit-reverse,
+  .eq-bar-1,
+  .eq-bar-2,
+  .eq-bar-3,
+  .animate-scroll-cue {
+    animation: none;
+  }
+}
