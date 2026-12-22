@@ -60,7 +60,8 @@ export default function CertificateVitrine({
     });
   };
 
-  const handleOpen = () => {
+  const handleOpen = (e) => {
+    e?.stopPropagation?.();
     audioEngine.playClickSnap();
     onInspect?.();
   };
@@ -120,15 +121,15 @@ export default function CertificateVitrine({
           </span>
         </div>
 
-        {/* Exact native 1024x725 A4 landscape framed plate (zero crop, crisp edge-to-edge) */}
-        <div className="relative aspect-[1024/725] w-full overflow-hidden rounded-lg bg-[#ffffff] ring-1 ring-white/20 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08),0_12px_32px_rgba(0,0,0,0.65)]">
+        {/* Exact native 1024x725 landscape framed plate in matte-obsidian (zero crop) */}
+        <div className="relative aspect-[1024/725] w-full overflow-hidden rounded-lg bg-[#07090d] p-2 ring-1 ring-white/[0.1] shadow-[inset_0_0_24px_rgba(0,0,0,0.75)] sm:p-3">
           <img
             src={image}
             alt={title}
             loading="lazy"
             decoding="async"
             draggable="false"
-            className="h-full w-full object-contain select-none transition-transform duration-700 ease-out group-hover:scale-[1.015]"
+            className="h-full w-full rounded object-contain select-none transition-transform duration-700 ease-out group-hover:scale-[1.015]"
           />
 
           {/* Interactive museum glass holographic glare */}

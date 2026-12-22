@@ -7,7 +7,6 @@ import {
   ArrowUpRight,
   Award,
   Mail,
-  Maximize2,
   ShieldCheck,
   X,
   ZoomIn,
@@ -206,6 +205,17 @@ export default function App() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [lightboxItem]);
+
+  useEffect(() => {
+    if (!lightboxItem) return undefined;
+    lenisRef.current?.stop();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      lenisRef.current?.start();
+    };
   }, [lightboxItem]);
 
   useEffect(() => {
@@ -2281,89 +2291,46 @@ export default function App() {
                 </div>
 
                 <div className="relative z-10 grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-                  {/* Left Editorial Dossier + Integrated Holographic Verification Seal */}
-                  <div className="flex flex-col justify-between lg:col-span-5">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-3">
-                        <div className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.12] bg-[#11131A] px-4 py-1.5">
-                          <span className="relative flex h-2 w-2 items-center justify-center">
-                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#DC2626] opacity-75" />
-                            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
-                          </span>
-                          <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#F5F5F7]">
-                            {profile.honours.flagship.badge}
-                          </span>
-                        </div>
-                        <span className="font-mono-tech text-[10px] tracking-[0.22em] text-[#94a3b8]">
-                          {profile.honours.flagship.date}
+                  <div className="lg:col-span-6">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.1] bg-[#111111] px-4 py-1.5">
+                        <span className="relative flex h-2 w-2 items-center justify-center">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#DC2626] opacity-75" />
+                          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
+                        </span>
+                        <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#F5F5F7]">
+                          {profile.honours.flagship.badge}
                         </span>
                       </div>
-
-                      <h2 className="font-display mt-7 text-3xl font-bold leading-[1.06] tracking-[-0.025em] text-[#F5F5F7] sm:text-4xl xl:text-[2.85rem]">
-                        {profile.honours.flagship.title}
-                      </h2>
-
-                      <p className="mt-5 text-sm leading-relaxed text-[#9A9AA4] sm:text-base">
-                        {profile.honours.flagship.description}
-                      </p>
-
-                      {/* Official Credential Telemetry Plate */}
-                      <div className="mt-7 grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                        <div className="rounded-lg border border-white/[0.07] bg-black/45 px-3.5 py-3">
-                          <p className="font-mono-tech text-[9px] tracking-[0.22em] text-[#86868B] uppercase">
-                            ISSUING COUNCIL
-                          </p>
-                          <p className="mt-1.5 text-xs font-medium text-[#F5F5F7]">
-                            {profile.honours.flagship.issuer}
-                          </p>
-                        </div>
-                        <div className="rounded-lg border border-white/[0.07] bg-black/45 px-3.5 py-3">
-                          <p className="font-mono-tech text-[9px] tracking-[0.22em] text-[#86868B] uppercase">
-                            PROGRAMME · IDEA ID
-                          </p>
-                          <p className="mt-1.5 font-mono-tech text-xs text-[#F5F5F7]">
-                            {profile.honours.flagship.programme}{" "}
-                            <span className="text-[#DC2626]">
-                              #{profile.honours.flagship.ideaId}
-                            </span>
-                          </p>
-                        </div>
-                      </div>
+                      <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#86868B]">
+                        {profile.honours.flagship.category}
+                      </span>
                     </div>
 
-                    {/* Clean Official Verification Strip + Fullscreen Certificate Trigger */}
-                    <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-6">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className="h-2 w-2 rounded-full bg-[#DC2626] animate-pulse shadow-[0_0_10px_rgba(220,38,38,0.85)]"
-                        />
-                        <span className="font-mono-tech text-[10px] tracking-[0.22em] text-[#F5F5F7]/90">
-                          OFFICIAL K-DISC CREDENTIAL · VERIFIED
-                        </span>
-                      </div>
+                    <h2 className="font-display mt-8 text-3xl font-bold tracking-[-0.025em] text-[#F5F5F7] sm:text-5xl lg:text-[3.05rem]">
+                      {profile.honours.flagship.title}
+                    </h2>
 
-                      <button
-                        type="button"
-                        data-cursor="INSPECT"
-                        onClick={() => {
-                          audioEngine.playClickSnap();
-                          openLightbox(profile.honours.flagship);
-                        }}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.16] bg-[#11131A]/90 px-4 py-2 font-mono-tech text-[10px] tracking-[0.2em] text-[#F5F5F7] transition-all duration-300 hover:border-[#DC2626]/70 hover:bg-[#170b0d] hover:text-white"
-                      >
-                        <span>INSPECT FULL CERTIFICATE</span>
-                        <Maximize2 className="h-3 w-3 text-[#DC2626]" />
-                      </button>
+                    <p className="mt-6 max-w-2xl text-base leading-relaxed text-[#86868B] sm:text-lg lg:text-xl">
+                      {profile.honours.flagship.description}
+                    </p>
+
+                    <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-5">
+                      <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[#86868B]">
+                        {profile.honours.flagship.issuer}
+                      </span>
+                      <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#DC2626]">
+                        {profile.honours.flagship.year}
+                      </span>
                     </div>
                   </div>
 
-                  {/* Right Museum-Grade 3D Interactive Certificate Vitrine */}
-                  <div className="lg:col-span-7">
+                  {/* Attached YIP 6.0 Certificate replacing the ARCHIVAL SEAL orbital graphic */}
+                  <div className="lg:col-span-6">
                     <CertificateVitrine
                       image={profile.honours.flagship.image}
                       title={`${profile.honours.flagship.title} — State-Level Winner Certificate`}
-                      metaLabel={`OFFICIAL CERTIFICATE · IDEA ID ${profile.honours.flagship.ideaId} · ${profile.honours.flagship.date}`}
+                      metaLabel="YIP 6.0 · OFFICIAL CERTIFICATE"
                       onInspect={() => openLightbox(profile.honours.flagship)}
                     />
                   </div>
@@ -2988,9 +2955,7 @@ export default function App() {
             <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="font-mono-tech text-[10px] tracking-[0.22em] text-[#86868B] uppercase">
-                  {lightboxItem.programme || lightboxItem.category} ·{" "}
-                  {lightboxItem.date || lightboxItem.year}
-                  {lightboxItem.ideaId ? ` · IDEA ID #${lightboxItem.ideaId}` : ""}
+                  {lightboxItem.category} · {lightboxItem.year}
                 </p>
                 <h3 className="font-display mt-1 text-lg font-semibold text-[#F5F5F7] sm:text-xl">
                   {lightboxItem.title}
@@ -3029,21 +2994,22 @@ export default function App() {
                   data-cursor="CLOSE"
                   onClick={closeLightbox}
                   aria-label="Close credential preview"
-                  className="cursor-pointer rounded-full border border-white/[0.12] bg-[#111111] p-2 text-[#86868B] transition-colors hover:border-[#DC2626]/60 hover:text-[#F5F5F7]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.14] bg-[#11131A] px-3.5 py-2 font-mono-tech text-[10px] tracking-[0.2em] text-[#86868B] transition-colors hover:border-[#DC2626]/60 hover:text-[#F5F5F7]"
                 >
-                  <X className="h-4 w-4" />
+                  <span>CLOSE</span>
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
             <div
               data-lenis-prevent
-              className="max-h-[75vh] overflow-auto rounded-xl border border-white/[0.1] bg-[#050608] p-2 sm:p-4"
+              className="max-h-[75vh] overflow-auto rounded-xl border border-white/[0.1] bg-[#07090d] p-2 sm:p-3"
             >
               <div
                 className={
                   lightboxZoomed
-                    ? "w-[155%] max-w-none rounded-lg bg-white p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.8)] sm:w-[145%]"
-                    : "mx-auto flex w-fit items-center justify-center rounded-lg bg-white p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.8)]"
+                    ? "w-[155%] max-w-none rounded-lg bg-[#07090d] p-2 shadow-[0_18px_50px_rgba(0,0,0,0.85)] sm:w-[145%] sm:p-3"
+                    : "mx-auto flex w-fit items-center justify-center rounded-lg bg-[#07090d] p-2 shadow-[0_18px_50px_rgba(0,0,0,0.85)] sm:p-3"
                 }
               >
                 <img
@@ -3055,8 +3021,8 @@ export default function App() {
                   }}
                   className={
                     lightboxZoomed
-                      ? "h-auto w-full cursor-zoom-out object-contain select-none"
-                      : "max-h-[68vh] w-auto cursor-zoom-in object-contain select-none"
+                      ? "h-auto w-full cursor-zoom-out rounded object-contain select-none"
+                      : "max-h-[68vh] w-auto cursor-zoom-in rounded object-contain select-none"
                   }
                 />
               </div>

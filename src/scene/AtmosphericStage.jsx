@@ -599,7 +599,7 @@ function ArchitecturalWaveFloor({ scrollRef }) {
   });
 
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.86, 0]}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.91, 0]}>
       <planeGeometry args={[34, 34, 48, 48]} />
       <shaderMaterial
         ref={materialRef}
@@ -667,7 +667,7 @@ function CenterpieceRig({ scrollRef, modelUrl }) {
       </group>
 
       {/* Multi-tiered obsidian pedestal + glowing telemetry rings + wave-grid floor */}
-      <group position={[0, -1.85, 0]}>
+      <group position={[0, -1.9, 0]}>
         <mesh position={[0, -0.08, 0]}>
           <cylinderGeometry args={[2.32, 2.72, 0.16, 48]} />
           <meshPhysicalMaterial
@@ -1216,11 +1216,11 @@ function StageScene({ scrollRef, modelUrl, isMobile }) {
       {!isMobile && (
         <EffectComposer multisampling={0}>
           <Bloom
-            luminanceThreshold={0.78}
+            luminanceThreshold={0.8}
             mipmapBlur
-            intensity={0.72}
+            intensity={0.65}
           />
-          <Noise opacity={0.028} blendFunction={BlendFunction.OVERLAY} />
+          <Noise opacity={0.03} blendFunction={BlendFunction.OVERLAY} />
           <Vignette offset={0.2} darkness={0.68} />
         </EffectComposer>
       )}
