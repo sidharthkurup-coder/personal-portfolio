@@ -73,6 +73,7 @@ export default function App() {
     pointerY: 0,
     pointerActive: false,
     climaxBoost: 0,
+    introWarp: 1,
   });
 
   const [audioOn, setAudioOn] = useState(false);
@@ -325,6 +326,9 @@ export default function App() {
       const yStage = heroStage
         ? gsap.quickTo(heroStage, "y", { duration: 0.9, ease: "power3.out" })
         : null;
+      const ryStage = heroStage
+        ? gsap.quickTo(heroStage, "rotateY", { duration: 0.95, ease: "power3.out" })
+        : null;
       const xCopy = heroCopy
         ? gsap.quickTo(heroCopy, "x", { duration: 0.85, ease: "power3.out" })
         : null;
@@ -345,12 +349,13 @@ export default function App() {
 
         const nx = (e.clientX / window.innerWidth - 0.5) * 2;
         const ny = (e.clientY / window.innerHeight - 0.5) * 2;
-        xStage?.(nx * -18);
-        yStage?.(ny * -11);
-        xCopy?.(nx * 9);
-        yCopy?.(ny * 5);
-        rxCopy?.(ny * -2.2);
-        ryCopy?.(nx * 2.6);
+        xStage?.(nx * -22);
+        yStage?.(ny * -12);
+        ryStage?.(nx * -3.5);
+        xCopy?.(nx * 16);
+        yCopy?.(ny * 9);
+        rxCopy?.(ny * -5.2);
+        ryCopy?.(nx * 6.2);
       };
 
       window.addEventListener("pointermove", onMove, { passive: true });
@@ -377,6 +382,7 @@ export default function App() {
       }
 
       if (prefersReducedMotion) {
+        scrollRef.current.introWarp = 0;
         gsap.set(
           [
             ".shutter-top",
@@ -411,8 +417,7 @@ export default function App() {
       }
 
       // ================================================================
-      // CHAPTER 01 — ANAMORPHIC APERTURE SHUTTER & RACK-FOCUS HERO
-      // (Resting visual look preserved; motion & precision elevated)
+      // CHAPTER 01 — ANAMORPHIC APERTURE SHUTTER & 3D RACK-FOCUS HERO
       // ================================================================
       const shutterObj = { frame: 1 };
       const introTl = gsap.timeline({
@@ -420,6 +425,11 @@ export default function App() {
       });
 
       introTl
+        .to(
+          scrollRef.current,
+          { introWarp: 0, duration: 2.0, ease: "expo.out" },
+          0.05
+        )
         .to(
           shutterObj,
           {
@@ -482,12 +492,12 @@ export default function App() {
         .fromTo(
           ".hero-portrait-img",
           {
-            scale: 1.24,
+            scale: 1.26,
             filter: "blur(16px) brightness(0.14) contrast(1.4)",
           },
           {
             scale: 1,
-            filter: "blur(0px) brightness(1.04) contrast(1.06)",
+            filter: "blur(0px) brightness(1.06) contrast(1.08)",
             duration: 1.85,
             ease: "expo.out",
           },
@@ -502,18 +512,25 @@ export default function App() {
         .fromTo(
           ".hero-char",
           {
-            yPercent: 125,
-            rotateX: -65,
+            yPercent: 135,
+            z: -120,
+            rotateX: -82,
+            rotateY: 18,
+            scale: 0.84,
             opacity: 0,
             filter: "blur(6px)",
+            transformPerspective: 1000,
             transformOrigin: "50% 100%",
           },
           {
             yPercent: 0,
+            z: 0,
             rotateX: 0,
+            rotateY: 0,
+            scale: 1,
             opacity: 1,
             filter: "blur(0px)",
-            duration: 1.1,
+            duration: 1.15,
             stagger: 0.022,
             ease: "power4.out",
           },
@@ -585,10 +602,25 @@ export default function App() {
         .to(
           ".hero-portrait-handoff",
           {
-            scale: 0.88,
-            yPercent: -10,
-            filter: "blur(8px)",
+            scale: 1.18,
+            xPercent: 10,
+            rotateY: -16,
+            filter: "blur(10px)",
             opacity: 0,
+            transformPerspective: 1200,
+            ease: "none",
+          },
+          0
+        )
+        .to(
+          ".hero-copy-parallax",
+          {
+            z: -240,
+            rotateX: 24,
+            rotateY: -10,
+            scale: 0.78,
+            opacity: 0,
+            transformPerspective: 1200,
             ease: "none",
           },
           0
@@ -625,20 +657,65 @@ export default function App() {
 
         tl.fromTo(
           ".manifesto-ring-outer",
-          { scale: 0.65, rotate: -48, opacity: 0 },
-          { scale: 1.12, rotate: 64, opacity: 0.5, duration: 0.88, ease: "none" },
+          {
+            scale: 0.65,
+            rotateX: 52,
+            rotateY: -20,
+            rotate: -48,
+            opacity: 0,
+            transformPerspective: 1100,
+          },
+          {
+            scale: 1.14,
+            rotateX: -36,
+            rotateY: 20,
+            rotate: 68,
+            opacity: 0.56,
+            duration: 0.88,
+            ease: "none",
+          },
           0
         )
           .fromTo(
             ".manifesto-ring-mid",
-            { scale: 0.78, rotate: 52, opacity: 0 },
-            { scale: 1.04, rotate: -72, opacity: 0.55, duration: 0.88, ease: "none" },
+            {
+              scale: 0.78,
+              rotateX: -48,
+              rotateY: 18,
+              rotate: 52,
+              opacity: 0,
+              transformPerspective: 1100,
+            },
+            {
+              scale: 1.06,
+              rotateX: 34,
+              rotateY: -18,
+              rotate: -76,
+              opacity: 0.6,
+              duration: 0.88,
+              ease: "none",
+            },
             0
           )
           .fromTo(
             ".manifesto-ring-inner",
-            { scale: 0.58, rotate: -24, opacity: 0 },
-            { scale: 1.16, rotate: 38, opacity: 0.4, duration: 0.88, ease: "none" },
+            {
+              scale: 0.58,
+              rotateX: 44,
+              rotateY: -14,
+              rotate: -24,
+              opacity: 0,
+              transformPerspective: 1100,
+            },
+            {
+              scale: 1.18,
+              rotateX: -32,
+              rotateY: 16,
+              rotate: 42,
+              opacity: 0.46,
+              duration: 0.88,
+              ease: "none",
+            },
             0
           )
           .fromTo(
@@ -670,9 +747,10 @@ export default function App() {
             ".manifesto-word",
             {
               color: "#242429",
-              y: 26,
-              rotateX: -48,
-              scale: 0.94,
+              y: 28,
+              z: -60,
+              rotateX: -62,
+              scale: 0.92,
               filter: "blur(3px)",
               transformPerspective: 900,
               transformOrigin: "50% 100%",
@@ -680,6 +758,7 @@ export default function App() {
             {
               color: "#F5F5F7",
               y: 0,
+              z: 0,
               rotateX: 0,
               scale: 1,
               filter: "blur(0px)",
@@ -691,7 +770,7 @@ export default function App() {
           )
           .to(
             ".manifesto-climax-wrap",
-            { scale: 1.055, duration: 0.16, ease: "power2.out" },
+            { scale: 1.07, duration: 0.16, ease: "power2.out" },
             0.6
           )
           .fromTo(
@@ -716,9 +795,12 @@ export default function App() {
           .to(
             ".manifesto-stage-inner",
             {
-              scale: 1.22,
+              scale: 1.3,
+              rotateX: 16,
+              z: 100,
               opacity: 0,
-              filter: "blur(6px)",
+              filter: "blur(8px)",
+              transformPerspective: 1100,
               duration: 0.16,
               ease: "power2.in",
             },
@@ -773,14 +855,16 @@ export default function App() {
         {
           clipPath: "inset(0 0 100% 0)",
           y: 64,
-          rotateX: 12,
-          rotateY: -10,
+          z: -80,
+          rotateX: 22,
+          rotateY: -18,
           opacity: 0,
           transformPerspective: 1100,
         },
         {
           clipPath: "inset(0 0 0% 0)",
           y: 0,
+          z: 0,
           rotateX: 0,
           rotateY: 0,
           opacity: 1,
@@ -824,11 +908,19 @@ export default function App() {
 
         gsap.fromTo(
           block,
-          { opacity: 0.48, scale: 0.99 },
+          {
+            opacity: 0.44,
+            y: 24,
+            rotateX: -18,
+            scale: 0.985,
+            transformPerspective: 1000,
+          },
           {
             opacity: 1,
+            y: 0,
+            rotateX: 0,
             scale: 1.015,
-            duration: 0.45,
+            duration: 0.55,
             ease: "power2.out",
             scrollTrigger: {
               trigger: block,
@@ -905,26 +997,42 @@ export default function App() {
         )
         .to(
           ".vault-door-left",
-          { xPercent: -102, duration: 0.68, ease: "power2.inOut" },
+          {
+            xPercent: -104,
+            rotateY: -28,
+            transformPerspective: 1400,
+            transformOrigin: "0% 50%",
+            duration: 0.72,
+            ease: "power2.inOut",
+          },
           0.14
         )
         .to(
           ".vault-door-right",
-          { xPercent: 102, duration: 0.68, ease: "power2.inOut" },
+          {
+            xPercent: 104,
+            rotateY: 28,
+            transformPerspective: 1400,
+            transformOrigin: "100% 50%",
+            duration: 0.72,
+            ease: "power2.inOut",
+          },
           0.14
         )
         .fromTo(
           ".flagship-card",
           {
-            rotateX: 18,
-            y: 80,
-            scale: 0.86,
-            opacity: 0.2,
+            rotateX: 24,
+            y: 88,
+            z: -90,
+            scale: 0.84,
+            opacity: 0.18,
             transformPerspective: 1200,
           },
           {
             rotateX: 0,
             y: 0,
+            z: 0,
             scale: 1,
             opacity: 1,
             ease: "none",
@@ -934,17 +1042,19 @@ export default function App() {
         .fromTo(
           ".certificate-vitrine-wrap",
           {
-            rotateY: 14,
-            rotateX: 8,
-            y: 44,
-            scale: 0.9,
-            opacity: 0.25,
+            rotateY: 22,
+            rotateX: 14,
+            y: 52,
+            z: -70,
+            scale: 0.85,
+            opacity: 0.22,
             transformPerspective: 1200,
           },
           {
             rotateY: 0,
             rotateX: 0,
             y: 0,
+            z: 0,
             scale: 1,
             opacity: 1,
             ease: "none",
@@ -1039,16 +1149,16 @@ export default function App() {
               Math.min(1.4, (cardCenter - vCenter) / (window.innerWidth * 0.52))
             );
             const absN = Math.abs(norm);
-            const ry = -norm * 18;
-            const tz = -absN * 72;
-            const sc = 1.045 - Math.min(absN * 0.11, 0.14);
+            const ry = -norm * 26;
+            const tz = -absN * 115;
+            const sc = 1.05 - Math.min(absN * 0.14, 0.18);
             const op = 1.0 - Math.min(absN * 0.34, 0.44);
             gsap.set(card, {
               rotateY: ry,
               z: tz,
               scale: sc,
               opacity: op,
-              transformPerspective: 1100,
+              transformPerspective: 1200,
             });
           });
         };
@@ -1178,10 +1288,11 @@ export default function App() {
         tl.fromTo(
           card,
           {
-            x: i % 2 === 0 ? -48 : 48,
-            y: 52,
-            rotateX: 10,
-            rotateY: i % 2 === 0 ? -12 : 12,
+            x: i % 2 === 0 ? -52 : 52,
+            y: 56,
+            z: -80,
+            rotateX: 20,
+            rotateY: i % 2 === 0 ? -18 : 18,
             clipPath: "inset(0 0 22% 0)",
             opacity: 0,
             transformPerspective: 1100,
@@ -1189,6 +1300,7 @@ export default function App() {
           {
             x: 0,
             y: 0,
+            z: 0,
             rotateX: 0,
             rotateY: 0,
             clipPath: "inset(0 0 0% 0)",
@@ -1249,7 +1361,7 @@ export default function App() {
         if (body.length) {
           rowTl.fromTo(
             body,
-            { y: 26, opacity: 0, rotateX: 8, transformPerspective: 900 },
+            { y: 36, opacity: 0, rotateX: 22, transformPerspective: 1000 },
             {
               y: 0,
               opacity: 1,
@@ -1268,9 +1380,20 @@ export default function App() {
       // ================================================================
       gsap.fromTo(
         ".chess-card",
-        { x: -48, opacity: 0, clipPath: "inset(0 16% 0 0)" },
+        {
+          x: -52,
+          z: -60,
+          rotateY: 18,
+          rotateX: 10,
+          opacity: 0,
+          clipPath: "inset(0 16% 0 0)",
+          transformPerspective: 1100,
+        },
         {
           x: 0,
+          z: 0,
+          rotateY: 0,
+          rotateX: 0,
           opacity: 1,
           clipPath: "inset(0 0% 0 0)",
           duration: 1.1,
@@ -1285,9 +1408,20 @@ export default function App() {
 
       gsap.fromTo(
         ".badminton-card",
-        { x: 48, opacity: 0, clipPath: "inset(0 0 0 16%)" },
+        {
+          x: 52,
+          z: -60,
+          rotateY: -18,
+          rotateX: 10,
+          opacity: 0,
+          clipPath: "inset(0 0 0 16%)",
+          transformPerspective: 1100,
+        },
         {
           x: 0,
+          z: 0,
+          rotateY: 0,
+          rotateX: 0,
           opacity: 1,
           clipPath: "inset(0 0 0 0%)",
           duration: 1.1,
@@ -1333,16 +1467,20 @@ export default function App() {
       gsap.fromTo(
         ".trio-card",
         {
-          y: 48,
+          y: 52,
+          z: -60,
           opacity: 0,
-          rotateY: -12,
+          rotateY: -20,
+          rotateX: 14,
           clipPath: "inset(0 0 16% 0)",
-          transformPerspective: 1000,
+          transformPerspective: 1100,
         },
         {
           y: 0,
+          z: 0,
           opacity: 1,
           rotateY: 0,
+          rotateX: 0,
           clipPath: "inset(0 0 0% 0)",
           duration: 0.96,
           stagger: 0.13,
@@ -1355,7 +1493,7 @@ export default function App() {
         }
       );
 
-      // Solar-Eclipse Finale Convergence + Concentric Rings + Lens Sweep
+      // Solar-Eclipse Finale Convergence + 3D Orbital Rings + Lens Sweep
       const finaleTl = gsap.timeline({
         scrollTrigger: {
           trigger: ".finale-block",
@@ -1374,8 +1512,8 @@ export default function App() {
         )
         .fromTo(
           ".finale-eclipse-ring",
-          { scale: 0.68, opacity: 0 },
-          { scale: 1.15, opacity: 0.45, stagger: 0.08, ease: "none" },
+          { scale: 0.68, rotateX: 64, opacity: 0, transformPerspective: 1200 },
+          { scale: 1.15, rotateX: 22, opacity: 0.5, stagger: 0.08, ease: "none" },
           0
         )
         .fromTo(
@@ -1383,7 +1521,7 @@ export default function App() {
           {
             xPercent: -12,
             yPercent: 105,
-            rotateX: 28,
+            rotateX: 48,
             opacity: 0,
             letterSpacing: "0.02em",
             transformPerspective: 1000,
@@ -1403,7 +1541,7 @@ export default function App() {
           {
             xPercent: 12,
             yPercent: 105,
-            rotateX: 28,
+            rotateX: 48,
             opacity: 0,
             letterSpacing: "0.02em",
             transformPerspective: 1000,
@@ -1427,7 +1565,7 @@ export default function App() {
 
       gsap.fromTo(
         ".contact-card",
-        { y: 42, opacity: 0, rotateX: 10, transformPerspective: 950 },
+        { y: 42, opacity: 0, rotateX: 24, transformPerspective: 1000 },
         {
           y: 0,
           opacity: 1,
@@ -1648,8 +1786,8 @@ export default function App() {
             S.V.K. // 01
           </span>
 
-          {/* FULL-BLEED CINEMA PORTRAIT PLANE */}
-          <div className="hero-portrait-handoff pointer-events-none absolute inset-0 z-10 overflow-hidden will-change-transform">
+          {/* FULL-BLEED CINEMA PORTRAIT PLANE (mix-blend-lighten reveals live 3D stage) */}
+          <div className="hero-portrait-handoff pointer-events-none absolute inset-0 z-10 overflow-hidden mix-blend-lighten will-change-transform">
             <div className="hero-portrait-parallax absolute inset-y-0 right-0 flex w-[60%] items-center justify-end sm:w-[68%] lg:inset-0 lg:w-full">
               <div className="hero-portrait-aperture portrait-cinema-dissolve relative h-[54svh] w-full overflow-hidden sm:h-[78svh] lg:h-full">
                 <div className="hero-portrait-breathe h-full w-full will-change-transform">
@@ -1669,13 +1807,26 @@ export default function App() {
 
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-r from-[#000000]/95 via-[#000000]/72 via-42% to-transparent lg:via-[#000000]/52 lg:via-44%"
+              className="absolute inset-0 bg-gradient-to-r from-[#07090d]/45 via-transparent to-transparent"
             />
             <div
               aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#000000] via-[#000000]/65 to-transparent"
+              className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#07090d]/85 via-[#07090d]/25 to-transparent"
             />
           </div>
+
+          {/* Floating 3D-tilted Holographic Coordinate Ring behind Hero Copy */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 420 420"
+            className="hero-holo-ring pointer-events-none absolute top-1/2 left-[-6%] z-10 h-[340px] w-[340px] -translate-y-1/2 opacity-45 sm:left-[2%] sm:h-[460px] sm:w-[460px] lg:left-[4%] lg:h-[560px] lg:w-[560px]"
+          >
+            <circle cx="210" cy="210" r="198" fill="none" stroke="rgba(148,163,184,0.32)" strokeWidth="1" strokeDasharray="4 10" />
+            <circle cx="210" cy="210" r="168" fill="none" stroke="rgba(220,38,38,0.42)" strokeWidth="1.2" strokeDasharray="42 28 8 28" />
+            <line x1="210" y1="12" x2="210" y2="34" stroke="rgba(220,38,38,0.85)" strokeWidth="1.5" />
+            <line x1="210" y1="386" x2="210" y2="408" stroke="rgba(248,250,252,0.45)" strokeWidth="1.2" />
+            <circle cx="378" cy="210" r="3" fill="#DC2626" />
+          </svg>
 
           {/* LEFT TYPOGRAPHY PLANE */}
           <div className="relative z-20 mx-auto w-full max-w-[1380px] px-5 sm:px-10 lg:px-14">
@@ -1689,7 +1840,7 @@ export default function App() {
               <div className="hero-title-layer relative will-change-transform">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -inset-x-28 -inset-y-20 -z-10 bg-[radial-gradient(ellipse_55%_48%_at_50%_50%,rgba(7,9,13,0.82)_0%,rgba(7,9,13,0.46)_42%,rgba(7,9,13,0)_74%)]"
+                  className="pointer-events-none absolute -inset-x-28 -inset-y-20 -z-10 bg-[radial-gradient(ellipse_58%_50%_at_50%_50%,rgba(7,9,13,0.76)_0%,rgba(7,9,13,0.34)_48%,rgba(7,9,13,0)_76%)]"
                 />
                 <h1
                   className="hero-h1-desktop font-display mt-5 hidden whitespace-nowrap font-bold tracking-[-0.03em] text-[#F5F5F7] [text-shadow:0_4px_24px_rgba(0,0,0,0.85)] lg:block"
@@ -1753,7 +1904,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="1"
-          className="chapter-manifesto relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#07090d]/28 px-6 py-24 sm:px-10 lg:px-14"
+          className="chapter-manifesto relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#07090d]/22 px-6 py-24 sm:px-10 lg:px-14"
         >
           {/* 3D Geodesic Meridian Sphere synced to Manifesto scroll progress */}
           <ManifestoOrbCanvas progressRef={manifestoProgressRef} />
@@ -1867,7 +2018,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="2"
-          className="relative overflow-x-clip bg-[#07090d]/38 px-6 pt-32 pb-20 sm:px-10 lg:px-14 lg:pt-40"
+          className="relative overflow-x-clip bg-[#07090d]/28 px-6 pt-32 pb-20 sm:px-10 lg:px-14 lg:pt-40"
         >
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
@@ -2057,7 +2208,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="3"
-          className="relative overflow-x-clip bg-[#07090d]/32 px-6 py-32 sm:px-10 lg:px-14 lg:py-40"
+          className="relative overflow-x-clip bg-[#07090d]/24 px-6 py-32 sm:px-10 lg:px-14 lg:py-40"
         >
           {/* Twin volumetric diagonal museum spotlight cones swaying softly */}
           <div
@@ -2180,36 +2331,16 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Integrated Compact 4-Ring Holographic Archival Seal + Fullscreen Trigger */}
+                    {/* Clean Official Verification Strip + Fullscreen Certificate Trigger */}
                     <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-6">
-                      <div className="flex items-center gap-3.5">
-                        <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
-                          <span
-                            aria-hidden="true"
-                            className="shuttle-impact-ring absolute inset-1.5 rounded-full border border-[#DC2626]/35"
-                          />
-                          <svg viewBox="0 0 100 100" className="animate-slow-orbit absolute inset-0 h-full w-full" aria-hidden="true">
-                            <circle cx="50" cy="50" r="47" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1.2" strokeDasharray="4 6" />
-                          </svg>
-                          <svg viewBox="0 0 100 100" className="animate-slow-orbit-reverse absolute inset-1 h-[calc(100%-8px)] w-[calc(100%-8px)]" aria-hidden="true">
-                            <circle cx="50" cy="50" r="43" fill="none" stroke="rgba(220,38,38,0.52)" strokeWidth="1.3" strokeDasharray="20 26" />
-                          </svg>
-                          <svg viewBox="0 0 100 100" className="animate-slow-orbit-fast absolute inset-2 h-[calc(100%-16px)] w-[calc(100%-16px)]" aria-hidden="true">
-                            <circle cx="50" cy="8" r="3.4" fill="#DC2626" />
-                            <circle cx="50" cy="92" r="2.4" fill="#F5F5F7" />
-                          </svg>
-                          <div className="flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.16] bg-[#090B10]">
-                            <Award className="h-3.5 w-3.5 text-[#F5F5F7]/90" />
-                          </div>
-                        </div>
-                        <div>
-                          <p className="font-mono-tech text-[9.5px] tracking-[0.24em] text-[#F5F5F7]">
-                            ARCHIVAL SEAL · VERIFIED
-                          </p>
-                          <p className="mt-0.5 font-mono-tech text-[9px] tracking-[0.18em] text-[#86868B]">
-                            {profile.honours.flagship.category}
-                          </p>
-                        </div>
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 rounded-full bg-[#DC2626] animate-pulse shadow-[0_0_10px_rgba(220,38,38,0.85)]"
+                        />
+                        <span className="font-mono-tech text-[10px] tracking-[0.22em] text-[#F5F5F7]/90">
+                          OFFICIAL K-DISC CREDENTIAL · VERIFIED
+                        </span>
                       </div>
 
                       <button
@@ -2219,9 +2350,9 @@ export default function App() {
                           audioEngine.playClickSnap();
                           openLightbox(profile.honours.flagship);
                         }}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.14] bg-[#11131A] px-4 py-2 font-mono-tech text-[10px] tracking-[0.2em] text-[#F5F5F7] transition-all duration-300 hover:border-[#DC2626]/65 hover:bg-[#170b0d] hover:text-white"
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.16] bg-[#11131A]/90 px-4 py-2 font-mono-tech text-[10px] tracking-[0.2em] text-[#F5F5F7] transition-all duration-300 hover:border-[#DC2626]/70 hover:bg-[#170b0d] hover:text-white"
                       >
-                        <span>VIEW FULL</span>
+                        <span>INSPECT FULL CERTIFICATE</span>
                         <Maximize2 className="h-3 w-3 text-[#DC2626]" />
                       </button>
                     </div>
@@ -2343,7 +2474,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="4"
-          className="chapter-domains relative overflow-x-clip bg-[#07090d]/36 py-24 lg:flex lg:min-h-screen lg:flex-col lg:justify-center lg:pt-24 lg:pb-10"
+          className="chapter-domains relative overflow-x-clip bg-[#07090d]/26 py-24 lg:flex lg:min-h-screen lg:flex-col lg:justify-center lg:pt-24 lg:pb-10"
         >
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
@@ -2489,7 +2620,7 @@ export default function App() {
         {/* ================================================================
             CHAPTER 06 — AUTONOMOUS COMMAND & VENTURE CURTAIN ROWS
             ================================================================ */}
-        <section data-chapter="5" className="relative overflow-x-clip bg-[#07090d]/38">
+        <section data-chapter="5" className="relative overflow-x-clip bg-[#07090d]/28">
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
           {/* Part A — Autonomous & Defence Systems */}
@@ -2632,7 +2763,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="6"
-          className="relative overflow-x-clip bg-[#07090d]/34 px-6 pt-32 pb-16 sm:px-10 lg:px-14 lg:pt-40"
+          className="relative overflow-x-clip bg-[#07090d]/26 px-6 pt-32 pb-16 sm:px-10 lg:px-14 lg:pt-40"
         >
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 

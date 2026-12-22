@@ -135,6 +135,7 @@ function CustomModel({ url }) {
  * - 3-axis interlocking precision gyroscopic astrolabe gimbal rings with orbiting beacons
  */
 function ProceduralMonolith({ scrollRef }) {
+  const monolithGroupRef = useRef(null);
   const coreShellRef = useRef(null);
   const cageRef = useRef(null);
   const innerCoreRef = useRef(null);
@@ -142,9 +143,12 @@ function ProceduralMonolith({ scrollRef }) {
   const gimbalARef = useRef(null);
   const gimbalBRef = useRef(null);
   const gimbalCRef = useRef(null);
+  const arcInnerRef = useRef(null);
+  const arcOuterRef = useRef(null);
   const shardRefs = useRef([]);
-  const spreadRef = useRef(0.08);
-  const energyRef = useRef(0.65);
+  const spreadRef = useRef(0.22);
+  const energyRef = useRef(0.92);
+  const scaleRef = useRef(1.06);
 
   useFrame((state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
@@ -152,81 +156,105 @@ function ProceduralMonolith({ scrollRef }) {
     const progress = scrollRef?.current?.progress ?? 0;
     const vel = scrollRef?.current?.velocity ?? 0;
     const climaxBoost = scrollRef?.current?.climaxBoost ?? 0;
+    const introWarp = scrollRef?.current?.introWarp ?? 0;
     const wp = sampleWaypoint(progress);
 
     spreadRef.current = THREE.MathUtils.damp(
       spreadRef.current,
-      wp.shardSpread + climaxBoost * 0.28,
+      wp.shardSpread + climaxBoost * 0.36 + introWarp * 1.55,
       3.8,
       delta
     );
     energyRef.current = THREE.MathUtils.damp(
       energyRef.current,
-      wp.ringEnergy + climaxBoost * 0.5,
+      wp.ringEnergy + climaxBoost * 0.5 + introWarp * 0.9,
       4.2,
       delta
     );
+    scaleRef.current = THREE.MathUtils.damp(
+      scaleRef.current,
+      wp.monolithScale * (1 - introWarp * 0.14),
+      3.4,
+      delta
+    );
 
-    const velBoost = Math.min(Math.abs(vel) * 0.018, 1.35);
+    const velBoost = Math.min(Math.abs(vel) * 0.022, 1.65);
     const spread = spreadRef.current;
     const energy = energyRef.current;
 
+    if (monolithGroupRef.current) {
+      monolithGroupRef.current.scale.setScalar(scaleRef.current);
+      monolithGroupRef.current.rotation.y = introWarp * 1.15;
+    }
+
     if (coreShellRef.current) {
-      coreShellRef.current.rotation.y += delta * (0.16 + velBoost * 0.5);
-      coreShellRef.current.rotation.x = Math.sin(t * 0.32) * 0.14;
-      coreShellRef.current.scale.setScalar(1 - spread * 0.14);
+      coreShellRef.current.rotation.y += delta * (0.2 + velBoost * 0.55);
+      coreShellRef.current.rotation.x = Math.sin(t * 0.34) * 0.16;
+      coreShellRef.current.scale.setScalar(1 - Math.min(spread, 1.2) * 0.12);
     }
 
     if (cageRef.current) {
-      cageRef.current.rotation.y -= delta * (0.11 + velBoost * 0.32);
-      cageRef.current.rotation.z += delta * 0.06;
-      cageRef.current.scale.setScalar(1 + spread * 0.22);
+      cageRef.current.rotation.y -= delta * (0.14 + velBoost * 0.35);
+      cageRef.current.rotation.z += delta * 0.08;
+      cageRef.current.scale.setScalar(1 + spread * 0.24);
     }
 
     if (innerCoreRef.current) {
-      innerCoreRef.current.rotation.y -= delta * (0.55 + velBoost * 0.95);
-      innerCoreRef.current.rotation.x += delta * 0.36;
-      const pulse = 1 + Math.sin(t * 2.4) * 0.08 + spread * 0.16;
+      innerCoreRef.current.rotation.y -= delta * (0.65 + velBoost * 1.05);
+      innerCoreRef.current.rotation.x += delta * 0.42;
+      const pulse = 1 + Math.sin(t * 2.6) * 0.1 + Math.min(spread, 1.4) * 0.16;
       innerCoreRef.current.scale.setScalar(pulse);
     }
 
     if (innerLatticeRef.current) {
-      innerLatticeRef.current.rotation.y += delta * (0.34 + velBoost * 0.65);
-      innerLatticeRef.current.rotation.z -= delta * 0.24;
-      innerLatticeRef.current.scale.setScalar(0.86 + spread * 0.38);
+      innerLatticeRef.current.rotation.y += delta * (0.38 + velBoost * 0.72);
+      innerLatticeRef.current.rotation.z -= delta * 0.28;
+      innerLatticeRef.current.scale.setScalar(0.86 + Math.min(spread, 1.4) * 0.34);
     }
 
-    // 8 articulated tectonic crystal shards breathing & morphing per chapter
+    // 8 articulated tectonic crystal shards breathing & magnetically assembling
     for (let i = 0; i < SHARD_DIRS.length; i++) {
       const shard = shardRefs.current[i];
       if (!shard) continue;
       const dir = SHARD_DIRS[i];
-      const wave = Math.sin(t * 1.15 + i * 0.85) * 0.06;
-      const radialDist = 0.72 + spread * 1.18 + wave + velBoost * 0.16;
+      const wave = Math.sin(t * 1.2 + i * 0.85) * 0.065;
+      const radialDist = 0.72 + spread * 1.22 + wave + velBoost * 0.18;
       shard.position.set(dir[0] * radialDist, dir[1] * radialDist, dir[2] * radialDist);
-      shard.rotation.x = t * 0.28 + i * 0.7 + spread * 0.85;
-      shard.rotation.y = t * 0.36 - i * 0.55;
-      shard.rotation.z = Math.sin(t * 0.6 + i) * 0.35;
+      shard.rotation.x = t * 0.3 + i * 0.7 + spread * 0.9;
+      shard.rotation.y = t * 0.4 - i * 0.55;
+      shard.rotation.z = Math.sin(t * 0.65 + i) * 0.38;
     }
 
     // 3-axis interlocking precision gyroscopic astrolabe gimbals
     if (gimbalARef.current) {
-      gimbalARef.current.rotation.z += delta * (0.28 + velBoost * 0.45) * energy;
-      gimbalARef.current.rotation.x = Math.PI * 0.38 + Math.sin(t * 0.34) * 0.12 + progress * 0.9;
+      gimbalARef.current.rotation.z += delta * (0.32 + velBoost * 0.5) * energy;
+      gimbalARef.current.rotation.x = Math.PI * 0.38 + Math.sin(t * 0.36) * 0.14 + progress * 1.05;
     }
     if (gimbalBRef.current) {
-      gimbalBRef.current.rotation.z -= delta * (0.19 + velBoost * 0.36) * energy;
-      gimbalBRef.current.rotation.y = -0.45 + Math.cos(t * 0.26) * 0.22 - progress * 1.1;
-      gimbalBRef.current.rotation.x = Math.PI * 0.2 + Math.sin(t * 0.22) * 0.1;
+      gimbalBRef.current.rotation.z -= delta * (0.22 + velBoost * 0.4) * energy;
+      gimbalBRef.current.rotation.y = -0.45 + Math.cos(t * 0.28) * 0.24 - progress * 1.2;
+      gimbalBRef.current.rotation.x = Math.PI * 0.2 + Math.sin(t * 0.24) * 0.12;
     }
     if (gimbalCRef.current) {
-      gimbalCRef.current.rotation.y += delta * (0.14 + velBoost * 0.25) * energy;
-      gimbalCRef.current.rotation.z = Math.sin(t * 0.2) * 0.16;
+      gimbalCRef.current.rotation.y += delta * (0.16 + velBoost * 0.28) * energy;
+      gimbalCRef.current.rotation.z = Math.sin(t * 0.22) * 0.18;
+    }
+
+    // Counter-rotating Precision Arc Brackets
+    if (arcInnerRef.current) {
+      arcInnerRef.current.rotation.z += delta * (0.38 + velBoost * 0.55) * energy;
+      arcInnerRef.current.rotation.x = 0.62 + Math.sin(t * 0.4) * 0.18 + progress * 0.85;
+      arcInnerRef.current.scale.setScalar(1 + introWarp * 0.48 + climaxBoost * 0.14);
+    }
+    if (arcOuterRef.current) {
+      arcOuterRef.current.rotation.z -= delta * (0.28 + velBoost * 0.45) * energy;
+      arcOuterRef.current.rotation.y = -0.48 + Math.cos(t * 0.34) * 0.22 - progress * 0.95;
+      arcOuterRef.current.scale.setScalar(1 + introWarp * 0.62 + climaxBoost * 0.18);
     }
   });
 
   return (
-    <group>
+    <group ref={monolithGroupRef}>
       {/* Central high-polish faceted obsidian chrome crystal */}
       <mesh ref={coreShellRef}>
         <icosahedronGeometry args={[1.02, 0]} />
@@ -268,7 +296,7 @@ function ProceduralMonolith({ scrollRef }) {
               color={i % 2 === 0 ? motionConfig.accentColor : motionConfig.slateColor}
               wireframe
               transparent
-              opacity={i % 2 === 0 ? 0.35 : 0.2}
+              opacity={i % 2 === 0 ? 0.38 : 0.22}
             />
           </mesh>
         </group>
@@ -281,7 +309,7 @@ function ProceduralMonolith({ scrollRef }) {
           color={motionConfig.slateColor}
           wireframe
           transparent
-          opacity={0.2}
+          opacity={0.22}
         />
       </mesh>
 
@@ -291,7 +319,7 @@ function ProceduralMonolith({ scrollRef }) {
         <meshStandardMaterial
           color={motionConfig.accentColor}
           emissive={motionConfig.accentColor}
-          emissiveIntensity={2.6}
+          emissiveIntensity={2.75}
           wireframe
           toneMapped={false}
         />
@@ -303,10 +331,10 @@ function ProceduralMonolith({ scrollRef }) {
         <meshStandardMaterial
           color="#f8fafc"
           emissive={motionConfig.accentColor}
-          emissiveIntensity={1.55}
+          emissiveIntensity={1.65}
           wireframe
           transparent
-          opacity={0.55}
+          opacity={0.6}
           toneMapped={false}
         />
       </mesh>
@@ -320,7 +348,7 @@ function ProceduralMonolith({ scrollRef }) {
             metalness={0.96}
             roughness={0.15}
             emissive={motionConfig.accentColor}
-            emissiveIntensity={0.42}
+            emissiveIntensity={0.46}
             envMapIntensity={2.0}
           />
         </mesh>
@@ -353,7 +381,7 @@ function ProceduralMonolith({ scrollRef }) {
             metalness={0.94}
             roughness={0.2}
             emissive="#38bdf8"
-            emissiveIntensity={0.25}
+            emissiveIntensity={0.28}
             envMapIntensity={1.8}
           />
         </mesh>
@@ -375,7 +403,59 @@ function ProceduralMonolith({ scrollRef }) {
           <meshBasicMaterial
             color={motionConfig.slateColor}
             transparent
-            opacity={0.24}
+            opacity={0.26}
+          />
+        </mesh>
+      </group>
+
+      {/* Precision Arc Brackets — Segmented Crimson Pair (r = 3.42) */}
+      <group ref={arcInnerRef} rotation={[0.62, 0.18, 0]}>
+        <mesh rotation={[0, 0, 0]}>
+          <torusGeometry args={[3.42, 0.018, 12, 64, Math.PI * 0.42]} />
+          <meshStandardMaterial
+            color="#cbd5e1"
+            emissive={motionConfig.accentColor}
+            emissiveIntensity={1.7}
+            metalness={0.92}
+            roughness={0.18}
+            toneMapped={false}
+          />
+        </mesh>
+        <mesh rotation={[0, 0, Math.PI]}>
+          <torusGeometry args={[3.42, 0.018, 12, 64, Math.PI * 0.42]} />
+          <meshStandardMaterial
+            color="#cbd5e1"
+            emissive={motionConfig.accentColor}
+            emissiveIntensity={1.7}
+            metalness={0.92}
+            roughness={0.18}
+            toneMapped={false}
+          />
+        </mesh>
+      </group>
+
+      {/* Precision Arc Brackets — Inclined Cyan Pair (r = 3.72) */}
+      <group ref={arcOuterRef} rotation={[Math.PI * 0.34, -0.48, 0]}>
+        <mesh rotation={[0, 0, Math.PI * 0.25]}>
+          <torusGeometry args={[3.72, 0.014, 12, 64, Math.PI * 0.36]} />
+          <meshStandardMaterial
+            color="#e2e8f0"
+            emissive="#38bdf8"
+            emissiveIntensity={1.4}
+            metalness={0.9}
+            roughness={0.2}
+            toneMapped={false}
+          />
+        </mesh>
+        <mesh rotation={[0, 0, Math.PI * 1.25]}>
+          <torusGeometry args={[3.72, 0.014, 12, 64, Math.PI * 0.36]} />
+          <meshStandardMaterial
+            color="#e2e8f0"
+            emissive="#38bdf8"
+            emissiveIntensity={1.4}
+            metalness={0.9}
+            roughness={0.2}
+            toneMapped={false}
           />
         </mesh>
       </group>
@@ -771,20 +851,21 @@ function VelocityWarpStreaks({ scrollRef, count }) {
     const dummy = dummyRef.current;
     const delta = Math.min(rawDelta, 0.05);
     const rawVel = scrollRef?.current?.velocity ?? 0;
+    const introWarp = scrollRef?.current?.introWarp ?? 0;
     const absVel = Math.abs(rawVel);
-    const targetIntensity = Math.min(1, Math.max(0, (absVel - 1.5) / 16));
+    const targetIntensity = Math.min(1, Math.max(introWarp * 0.9, (absVel - 1.1) / 13));
     intensityRef.current = THREE.MathUtils.damp(intensityRef.current, targetIntensity, 6.0, delta);
 
     const intensity = intensityRef.current;
-    flowRef.current += delta * rawVel * 0.45;
+    flowRef.current += delta * (rawVel * 0.48 + introWarp * 18.0);
 
     for (let i = 0; i < streaks.length; i++) {
       const s = streaks[i];
       const wrappedY = (((s.y + 7 + flowRef.current * s.speed) % 14) + 14) % 14 - 7;
       dummy.position.set(s.x, wrappedY, s.z);
       dummy.rotation.set(0, 0, 0);
-      const lenY = intensity > 0.015 ? 0.14 + intensity * 1.95 * s.speed : 0.0001;
-      const thick = intensity > 0.015 ? 0.012 + intensity * 0.01 : 0.0001;
+      const lenY = intensity > 0.015 ? 0.16 + intensity * 2.15 * s.speed : 0.0001;
+      const thick = intensity > 0.015 ? 0.012 + intensity * 0.011 : 0.0001;
       dummy.scale.set(thick, lenY, thick);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
@@ -795,8 +876,117 @@ function VelocityWarpStreaks({ scrollRef, count }) {
   return (
     <instancedMesh ref={meshRef} args={[undefined, undefined, count]} frustumCulled={false}>
       <boxGeometry args={[1, 1, 1]} />
-      <meshBasicMaterial transparent opacity={0.58} toneMapped={false} />
+      <meshBasicMaterial transparent opacity={0.62} toneMapped={false} />
     </instancedMesh>
+  );
+}
+
+/**
+ * 6 instanced clearcoated metallic crystal polyhedra + glowing core beacons orbiting
+ * in tilted 3D Keplerian planes whose radius tracks chapter waypoints and introWarp.
+ */
+function OrbitingSatellites({ scrollRef }) {
+  const count = 6;
+  const bodyMeshRef = useRef(null);
+  const beaconMeshRef = useRef(null);
+  const dummyRef = useRef(null);
+  const radiusRef = useRef(2.95);
+
+  const orbits = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        phase: (i / count) * Math.PI * 2,
+        speed: 0.34 + (i % 3) * 0.11,
+        tiltX: 0.32 + (i % 2 === 0 ? 0.35 : -0.4),
+        tiltZ: (i - 2.5) * 0.24,
+        scale: 0.85 + (i % 2) * 0.32,
+        isCrimson: i % 2 === 0,
+      })),
+    []
+  );
+
+  useEffect(() => {
+    const beaconMesh = beaconMeshRef.current;
+    if (!beaconMesh) return;
+    const crimson = new THREE.Color("#ef4444").multiplyScalar(1.7);
+    const cyan = new THREE.Color("#38bdf8").multiplyScalar(1.5);
+    for (let i = 0; i < orbits.length; i++) {
+      beaconMesh.setColorAt(i, orbits[i].isCrimson ? crimson : cyan);
+    }
+    if (beaconMesh.instanceColor) {
+      beaconMesh.instanceColor.needsUpdate = true;
+    }
+    if (beaconMesh.material) {
+      beaconMesh.material.needsUpdate = true;
+    }
+  }, [orbits]);
+
+  useFrame((state, rawDelta) => {
+    const bodyMesh = bodyMeshRef.current;
+    const beaconMesh = beaconMeshRef.current;
+    if (!bodyMesh || !beaconMesh) return;
+    if (!dummyRef.current) {
+      dummyRef.current = new THREE.Object3D();
+    }
+    const dummy = dummyRef.current;
+    const delta = Math.min(rawDelta, 0.05);
+    const t = state.clock.elapsedTime;
+    const progress = scrollRef?.current?.progress ?? 0;
+    const climaxBoost = scrollRef?.current?.climaxBoost ?? 0;
+    const introWarp = scrollRef?.current?.introWarp ?? 0;
+    const wp = sampleWaypoint(progress);
+
+    radiusRef.current = THREE.MathUtils.damp(
+      radiusRef.current,
+      wp.satelliteRadius + climaxBoost * 0.65 + introWarp * 2.2,
+      3.5,
+      delta
+    );
+    const baseR = radiusRef.current;
+
+    for (let i = 0; i < orbits.length; i++) {
+      const o = orbits[i];
+      const angle = o.phase + t * o.speed + progress * 4.2 + introWarp * 1.4;
+      const r = baseR + Math.sin(t * 0.8 + i) * 0.25;
+      const lx = Math.cos(angle) * r;
+      const lz = Math.sin(angle) * r;
+      const ly = Math.sin(angle * 2 + o.phase) * 0.55;
+
+      // Apply tilted Keplerian plane inclination
+      const y1 = ly * Math.cos(o.tiltX) - lz * Math.sin(o.tiltX);
+      const z1 = ly * Math.sin(o.tiltX) + lz * Math.cos(o.tiltX);
+      const x2 = lx * Math.cos(o.tiltZ) - y1 * Math.sin(o.tiltZ);
+      const y2 = lx * Math.sin(o.tiltZ) + y1 * Math.cos(o.tiltZ);
+
+      dummy.position.set(x2, y2 + 0.2, z1);
+      dummy.rotation.set(t * 0.9 + i, t * 1.1 - i, t * 0.45);
+      dummy.scale.setScalar(o.scale);
+      dummy.updateMatrix();
+      bodyMesh.setMatrixAt(i, dummy.matrix);
+      beaconMesh.setMatrixAt(i, dummy.matrix);
+    }
+    bodyMesh.instanceMatrix.needsUpdate = true;
+    beaconMesh.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <group>
+      <instancedMesh ref={bodyMeshRef} args={[undefined, undefined, count]} frustumCulled={false}>
+        <octahedronGeometry args={[0.19, 0]} />
+        <meshPhysicalMaterial
+          color="#161f30"
+          flatShading
+          metalness={0.94}
+          roughness={0.14}
+          clearcoat={1.0}
+          envMapIntensity={2.2}
+        />
+      </instancedMesh>
+      <instancedMesh ref={beaconMeshRef} args={[undefined, undefined, count]} frustumCulled={false}>
+        <octahedronGeometry args={[0.08, 0]} />
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+    </group>
   );
 }
 
@@ -818,7 +1008,7 @@ function OrbitalAccentLights({ scrollRef }) {
         0.5 + Math.sin(t * 0.65) * 1.1,
         Math.sin(t * 0.42) * 3.2
       );
-      crimsonLightRef.current.intensity = 2.6 + wp.ringEnergy * 1.25;
+      crimsonLightRef.current.intensity = 2.8 + wp.ringEnergy * 1.35;
     }
 
     if (cyanLightRef.current) {
@@ -827,7 +1017,7 @@ function OrbitalAccentLights({ scrollRef }) {
         1.8 + Math.cos(t * 0.48) * 0.9,
         Math.sin(-t * 0.34 + 2.1) * 4.5
       );
-      cyanLightRef.current.intensity = 1.6 + wp.pylonPulse * 0.7;
+      cyanLightRef.current.intensity = 1.8 + wp.pylonPulse * 0.75;
     }
   });
 
@@ -854,19 +1044,22 @@ function OrbitalAccentLights({ scrollRef }) {
 }
 
 /**
- * Zero-re-render camera, kinetic FOV dolly, subtle roll, and depth-fog waypoint rig.
+ * Zero-re-render camera, deep-space fly-in arrival, kinetic FOV dolly,
+ * Steadicam banking roll, and depth-fog waypoint rig.
  */
 function CameraRig({ scrollRef, fogRef }) {
   const targetRef = useRef(null);
+  const rollRef = useRef(0);
 
   useFrame((state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
     const progress = scrollRef?.current?.progress ?? 0;
     const vel = scrollRef?.current?.velocity ?? 0;
+    const introWarp = scrollRef?.current?.introWarp ?? 0;
     const wp = sampleWaypoint(progress);
 
     if (!targetRef.current) {
-      targetRef.current = new THREE.Vector3(0, 0.1, 0);
+      targetRef.current = new THREE.Vector3(0.35, 0.12, 0);
     }
     const cam = state.camera;
     const targetVec = targetRef.current;
@@ -882,19 +1075,19 @@ function CameraRig({ scrollRef, fogRef }) {
 
     cam.position.x = THREE.MathUtils.damp(
       cam.position.x,
-      wp.pos[0] + px * 0.28,
+      wp.pos[0] + px * 0.34,
       motionConfig.cameraDamping,
       delta
     );
     cam.position.y = THREE.MathUtils.damp(
       cam.position.y,
-      wp.pos[1] - py * 0.18,
+      wp.pos[1] + introWarp * 2.2 - py * 0.2,
       motionConfig.cameraDamping,
       delta
     );
     cam.position.z = THREE.MathUtils.damp(
       cam.position.z,
-      wp.pos[2],
+      wp.pos[2] + introWarp * 8.5,
       motionConfig.cameraDamping,
       delta
     );
@@ -919,10 +1112,17 @@ function CameraRig({ scrollRef, fogRef }) {
     );
     cam.lookAt(targetVec);
 
-    // Subtle cinema kinetic FOV stretch during rapid scroll
+    // Subtle Steadicam banking roll driven by waypoint, pointer, scroll velocity & introWarp
+    const clampedVel = Math.max(-22, Math.min(22, vel));
+    const targetRoll =
+      wp.cameraRoll + px * -0.045 + clampedVel * -0.004 + introWarp * 0.22;
+    rollRef.current = THREE.MathUtils.damp(rollRef.current, targetRoll, 4.0, delta);
+    cam.rotateZ(rollRef.current);
+
+    // Cinema kinetic FOV stretch during intro fly-in and rapid scroll
     const targetFov =
       motionConfig.baseFov +
-      Math.min(motionConfig.maxFovBoost, Math.abs(vel) * 0.18);
+      Math.min(motionConfig.maxFovBoost, Math.abs(vel) * 0.24 + introWarp * 6.5);
     if (Math.abs(cam.fov - targetFov) > 0.015) {
       cam.fov = THREE.MathUtils.damp(cam.fov, targetFov, 4.5, delta);
       cam.updateProjectionMatrix();
@@ -962,7 +1162,7 @@ function StageScene({ scrollRef, modelUrl, isMobile }) {
       <fog
         ref={fogRef}
         attach="fog"
-        args={[motionConfig.fogColor, 5.2, 18.0]}
+        args={[motionConfig.fogColor, 5.4, 19.0]}
       />
 
       {/* Baked procedural studio IBL reflections (zero external assets, frames=1) */}
@@ -1002,12 +1202,13 @@ function StageScene({ scrollRef, modelUrl, isMobile }) {
       </Environment>
 
       {/* Atmospheric obsidian / cool-slate / surgical-crimson lighting rig */}
-      <ambientLight color="#cbd5e1" intensity={0.42} />
-      <directionalLight color="#f1f5f9" intensity={2.1} position={[6, 8, 6]} />
-      <directionalLight color="#38bdf8" intensity={0.95} position={[-6, 3, -5]} />
+      <ambientLight color="#cbd5e1" intensity={0.44} />
+      <directionalLight color="#f1f5f9" intensity={2.2} position={[6, 8, 6]} />
+      <directionalLight color="#38bdf8" intensity={1.05} position={[-6, 3, -5]} />
       <OrbitalAccentLights scrollRef={scrollRef} />
 
       <CenterpieceRig scrollRef={scrollRef} modelUrl={modelUrl} />
+      <OrbitingSatellites scrollRef={scrollRef} />
       <AtmosphericParticles scrollRef={scrollRef} count={particleCount} />
       <VelocityWarpStreaks scrollRef={scrollRef} count={streakCount} />
       <CameraRig scrollRef={scrollRef} fogRef={fogRef} />
@@ -1076,7 +1277,7 @@ export default function AtmosphericStage({ scrollRef, modelUrl = null }) {
         <Canvas
           dpr={motionConfig.dpr}
           frameloop={isVisible ? "always" : "never"}
-          camera={{ position: [0.0, 0.4, 6.2], fov: motionConfig.baseFov, near: 0.1, far: 70 }}
+          camera={{ position: [-0.85, 2.5, 14.2], fov: motionConfig.baseFov, near: 0.1, far: 75 }}
           gl={{
             antialias: !isMobile,
             alpha: false,

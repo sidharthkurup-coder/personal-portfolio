@@ -45,14 +45,19 @@ export function SpotlightCard({
     el.style.setProperty("--mx", `${x}px`);
     el.style.setProperty("--my", `${y}px`);
 
-    if (tilt && window.matchMedia("(pointer: fine)").matches) {
-      const rx = (y / rect.height - 0.5) * -5.5;
-      const ry = (x / rect.width - 0.5) * 5.5;
+    if (
+      tilt &&
+      window.matchMedia("(pointer: fine)").matches &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      const rx = (y / rect.height - 0.5) * -8.5;
+      const ry = (x / rect.width - 0.5) * 8.5;
       gsap.to(el, {
         rotateX: rx,
         rotateY: ry,
-        transformPerspective: 1000,
-        duration: 0.4,
+        scale: 1.015,
+        transformPerspective: 1100,
+        duration: 0.36,
         ease: "power2.out",
         overwrite: "auto",
       });
@@ -65,6 +70,7 @@ export function SpotlightCard({
     gsap.to(el, {
       rotateX: 0,
       rotateY: 0,
+      scale: 1,
       duration: 0.72,
       ease: "elastic.out(1, 0.55)",
       overwrite: "auto",
@@ -81,7 +87,7 @@ export function SpotlightCard({
       data-cursor={cursorLabel || undefined}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className={`group relative rounded-xl border bg-[#0A0A0A] will-change-transform transition-colors duration-500 ${
+      className={`group relative rounded-xl border bg-[#090c12]/80 backdrop-blur-md will-change-transform transition-colors duration-500 ${
         active
           ? "border-[#DC2626]/40 shadow-[0_0_28px_rgba(220,38,38,0.12)]"
           : "border-white/[0.08] hover:border-white/[0.16]"
@@ -218,7 +224,7 @@ export function KineticChars({
           <span
             className={`${charClassName} inline-block will-change-transform ${
               hoverInteractive
-                ? "transition-transform duration-300 ease-out hover:-translate-y-1"
+                ? "transition-all duration-300 ease-out hover:-translate-y-2 hover:scale-110 hover:text-white hover:[text-shadow:0_0_24px_rgba(220,38,38,0.7)]"
                 : ""
             } ${className}`}
           >

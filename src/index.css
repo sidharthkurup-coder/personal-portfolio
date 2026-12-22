@@ -303,6 +303,40 @@
   animation: cert-glass-sweep-kf 8.5s cubic-bezier(0.22, 1, 0.36, 1) 1.2s infinite;
 }
 
+/* Continuous suspended 3D museum levitation for certificate vitrine */
+@keyframes cert-float-3d-kf {
+  0%, 100% {
+    transform: perspective(1200px) translateY(0px) rotateX(0deg) rotateY(0deg);
+  }
+  50% {
+    transform: perspective(1200px) translateY(-6px) rotateX(1.6deg) rotateY(-1.8deg);
+  }
+}
+
+.certificate-float-3d {
+  animation: cert-float-3d-kf 6.5s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+.certificate-float-3d:hover {
+  animation-play-state: paused;
+}
+
+/* Floating 3D-tilted holographic telemetry ring behind Page 1 Hero */
+@keyframes hero-ring-3d-kf {
+  0% {
+    transform: perspective(1100px) rotateX(68deg) rotateY(-14deg) rotateZ(0deg);
+  }
+  100% {
+    transform: perspective(1100px) rotateX(68deg) rotateY(-14deg) rotateZ(360deg);
+  }
+}
+
+.hero-holo-ring {
+  animation: hero-ring-3d-kf 34s linear infinite;
+  transform-style: preserve-3d;
+}
+
 /* Subtle travelling specular glint along the Hero crimson hairline */
 @keyframes hero-glint {
   0%, 62% {
@@ -533,6 +567,7 @@
   .eq-bar-3,
   .animate-scroll-cue,
   .hero-glint-sweep,
+  .hero-holo-ring,
   .portrait-light-sweep,
   .orbit-beam-border,
   .vault-spotlight-left,
@@ -542,6 +577,7 @@
   .manifesto-shockwave,
   .manifesto-shockwave-outer,
   .certificate-glass-sweep,
+  .certificate-float-3d,
   .schematic-wave-shift,
   .schematic-pulse-line,
   .radar-sector-sweep,

@@ -33,14 +33,14 @@ export default function CertificateVitrine({
       window.matchMedia("(pointer: fine)").matches &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
-      const rx = (y / rect.height - 0.5) * -9.5;
-      const ry = (x / rect.width - 0.5) * 10.5;
+      const rx = (y / rect.height - 0.5) * -12.5;
+      const ry = (x / rect.width - 0.5) * 13.5;
       gsap.to(el, {
         rotateX: rx,
         rotateY: ry,
-        scale: 1.018,
-        transformPerspective: 1200,
-        duration: 0.36,
+        scale: 1.028,
+        transformPerspective: 1300,
+        duration: 0.34,
         ease: "power2.out",
         overwrite: "auto",
       });
@@ -66,7 +66,7 @@ export default function CertificateVitrine({
   };
 
   return (
-    <div className="certificate-vitrine-wrap perspective-1200 relative w-full">
+    <div className="certificate-vitrine-wrap certificate-float-3d perspective-1200 relative w-full">
       {/* Subtle museum ambient crimson/slate underglow beneath floating vitrine */}
       <div
         aria-hidden="true"
