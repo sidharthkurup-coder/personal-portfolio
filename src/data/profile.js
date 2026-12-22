@@ -56,7 +56,7 @@ export const profile = {
       ideaId: "33183",
       date: "APRIL 2025",
       year: "YIP 6.0 · APRIL 2025",
-      title: "Young Innovators Programme (YIP 6.0)",
+      title: "Young Innovators Programme (YIP\u00a06.0)",
       image: "/certificates/yip-6-certificate.png",
       description:
         "Recognised as a State-Level Winner of YIP-Shasthrapadham 6.0 by the Kerala Development and Innovation Strategic Council (K-DISC) and Samagra Shiksha Kerala for original idea development and technology-driven problem-solving.",
