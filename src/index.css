@@ -14,16 +14,16 @@
   }
 
   html {
-    background-color: #000000;
+    background-color: #07090d;
     color: #f5f5f7;
     font-family: var(--font-sans);
     scrollbar-width: thin;
-    scrollbar-color: #1a1a1a #000000;
+    scrollbar-color: #1a1a1a #07090d;
     overflow-x: clip;
   }
 
   body {
-    background-color: #000000;
+    background-color: #07090d;
     color: #f5f5f7;
     overflow-x: clip;
     margin: 0;
@@ -36,7 +36,7 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: #000000;
+    background: #07090d;
   }
 
   ::-webkit-scrollbar-thumb {
@@ -46,6 +46,13 @@
 
   ::-webkit-scrollbar-thumb:hover {
     background: #333333;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid #dc2626;
+    outline-offset: 3px;
   }
 }
 
@@ -449,7 +456,7 @@
   animation: slow-orbit 14s linear infinite;
 }
 
-/* Acoustic equalizer micro-bars inside AUDIO // ON toggle (4 bars) */
+/* Acoustic equalizer micro-bars inside AUDIO // ON toggle (3 bars) */
 @keyframes eq-bar {
   0%, 100% {
     transform: scaleY(0.28);
@@ -467,9 +474,6 @@
 }
 .eq-bar-3 {
   animation: eq-bar 0.86s ease-in-out 0.28s infinite;
-}
-.eq-bar-4 {
-  animation: eq-bar 0.62s ease-in-out 0.42s infinite;
 }
 
 /* Scroll cue hairline pulse */
@@ -504,7 +508,6 @@
   .eq-bar-1,
   .eq-bar-2,
   .eq-bar-3,
-  .eq-bar-4,
   .animate-scroll-cue,
   .hero-glint-sweep,
   .portrait-light-sweep,

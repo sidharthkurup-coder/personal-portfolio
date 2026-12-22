@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
@@ -11,9 +11,9 @@ import {
   X,
 } from "lucide-react";
 import { profile } from "./data/profile";
-import { acoustics } from "./utils/acoustics";
-import WebGLCinemaBackdrop from "./components/WebGLCinemaBackdrop";
-import CinemaAtmosphere from "./components/CinemaAtmosphere";
+import { audioEngine } from "./audio/SpatialAudioEngine";
+import ObsidianFogFallback from "./scene/ObsidianFogFallback";
+import TacticalCursor from "./components/TacticalCursor";
 import ManifestoOrbCanvas from "./components/ManifestoOrbCanvas";
 import SwarmCanvas from "./components/SwarmCanvas";
 import {
@@ -31,6 +31,8 @@ import {
   SpotlightCard,
 } from "./components/CinemaPrimitives";
 
+const AtmosphericStage = lazy(() => import("./scene/AtmosphericStage"));
+
 gsap.registerPlugin(ScrollTrigger);
 
 export default function App() {
@@ -39,10 +41,6 @@ export default function App() {
   const domainsScrollTriggerRef = useRef(null);
   const manifestoProgressRef = useRef(0);
   const progressBarRef = useRef(null);
-  const cursorRingRef = useRef(null);
-  const cursorHaloRef = useRef(null);
-  const cursorDotRef = useRef(null);
-  const cursorLabelRef = useRef(null);
   const marqueeTopRef = useRef(null);
   const marqueeBottomRef = useRef(null);
   const marqueeTopHoverRef = useRef(false);
@@ -53,7 +51,7 @@ export default function App() {
   const watermarkRef = useRef(null);
   const shutterCounterRef = useRef(null);
 
-  const sceneRef = useRef({
+  const scrollRef = useRef({
     progress: 0,
     velocity: 0,
     chapter: 0,
@@ -65,7 +63,7 @@ export default function App() {
   const [audioOn, setAudioOn] = useState(false);
   const [copied, setCopied] = useState(false);
   const [lightboxItem, setLightboxItem] = useState(null);
-  const [activeDomainIdx, setActiveDomainIdx] = useState(1);
+  const [activeDomainIndex, setActiveDomainIndex] = useState(0);
   const [activeChapter, setActiveChapter] = useState(0);
   const [activeBioIdx, setActiveBioIdx] = useState(0);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -78,11 +76,11 @@ export default function App() {
   const manifestoEndPhrase = "build it.";
   const headlineWords = profile.hero.headline.split(" ");
   const activeDomainObj =
-    profile.domains.categories[activeDomainIdx - 1] ||
+    profile.domains.categories[activeDomainIndex] ||
     profile.domains.categories[0];
 
   const handleToggleAudio = () => {
-    const next = acoustics.toggle();
+    const next = audioEngine.toggle();
     setAudioOn(next);
   };
 
@@ -97,7 +95,7 @@ export default function App() {
   };
 
   const handleScrollTop = () => {
-    acoustics.playRewind();
+    audioEngine.playClickSnap();
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { duration: 1.45 });
     } else {
@@ -109,7 +107,8 @@ export default function App() {
     const st = domainsScrollTriggerRef.current;
     const total = profile.domains.categories.length;
     if (!st || total <= 1) return;
-    acoustics.playClick();
+    audioEngine.playClickSnap();
+    setActiveDomainIndex(idx);
     const targetScroll = st.start + (st.end - st.start) * (idx / (total - 1));
     if (lenisRef.current) {
       lenisRef.current.scrollTo(targetScroll, { duration: 0.9 });
@@ -122,7 +121,6 @@ export default function App() {
     try {
       await navigator.clipboard.writeText(profile.correspondence.email);
       setCopied(true);
-      acoustics.playCopySuccess();
       setTimeout(() => setCopied(false), 2400);
     } catch {
       const input = document.createElement("input");
@@ -132,7 +130,6 @@ export default function App() {
       document.execCommand("copy");
       document.body.removeChild(input);
       setCopied(true);
-      acoustics.playCopySuccess();
       setTimeout(() => setCopied(false), 2400);
     }
   };
@@ -174,7 +171,7 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape" && lightboxItem) {
-        acoustics.playClick();
+        audioEngine.playClickSnap();
         setLightboxItem(null);
       }
     };
@@ -197,21 +194,19 @@ export default function App() {
     });
     lenisRef.current = lenis;
 
-    let lastDetentScroll = 0;
     let scrollVelocity = 0;
     let smoothedSkew = 0;
     let lastScrolledState = false;
     let currentChapter = 0;
     let manifestoClimaxFired = false;
-    let vaultUnlockFired = false;
-    let finaleResolveFired = false;
 
     lenis.on("scroll", ({ scroll, velocity, limit }) => {
       ScrollTrigger.update();
       scrollVelocity = velocity;
-      sceneRef.current.velocity = velocity;
-      sceneRef.current.progress = limit > 0 ? scroll / limit : 0;
-      acoustics.setScrollEnergy(velocity);
+      const progress = limit > 0 ? scroll / limit : 0;
+      scrollRef.current.velocity = velocity;
+      scrollRef.current.progress = progress;
+      audioEngine.updateScroll(progress, velocity);
 
       const scrolled = scroll > 60;
       if (scrolled !== lastScrolledState) {
@@ -232,16 +227,10 @@ export default function App() {
         });
         if (detected !== currentChapter) {
           currentChapter = detected;
-          sceneRef.current.chapter = detected;
+          scrollRef.current.chapter = detected;
           setActiveChapter(detected);
-          acoustics.setChapter(detected);
-          acoustics.playChapterTransition(detected);
+          audioEngine.playChapterChime(detected);
         }
-      }
-
-      if (Math.abs(scroll - lastDetentScroll) >= 240) {
-        lastDetentScroll = scroll;
-        acoustics.playScrollTick(velocity);
       }
     });
 
@@ -254,7 +243,13 @@ export default function App() {
 
       if (!prefersReducedMotion) {
         scrollVelocity *= 0.92;
-        sceneRef.current.velocity *= 0.94;
+        scrollRef.current.velocity *= 0.92;
+        if (Math.abs(scrollRef.current.velocity) > 0.02) {
+          audioEngine.updateScroll(
+            scrollRef.current.progress,
+            scrollRef.current.velocity
+          );
+        }
         const clampedVel = Math.min(Math.max(scrollVelocity * 0.16, -6), 6);
         smoothedSkew += (clampedVel * 1.15 - smoothedSkew) * 0.12;
 
@@ -290,33 +285,9 @@ export default function App() {
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
-    // 2. Adaptive Precision Reticle Cursor + Trailing Halo + Hero Parallax (pointer:fine only)
+    // 2. Desktop pointer tracking for 3D stage parallax & hero tilt (pointer:fine only)
     let removePointerListeners = () => {};
     if (!prefersReducedMotion && isFinePointer) {
-      const ring = cursorRingRef.current;
-      const halo = cursorHaloRef.current;
-      const dot = cursorDotRef.current;
-      const labelEl = cursorLabelRef.current;
-
-      const xRing = ring
-        ? gsap.quickTo(ring, "x", { duration: 0.24, ease: "power3.out" })
-        : null;
-      const yRing = ring
-        ? gsap.quickTo(ring, "y", { duration: 0.24, ease: "power3.out" })
-        : null;
-      const xHalo = halo
-        ? gsap.quickTo(halo, "x", { duration: 0.58, ease: "power3.out" })
-        : null;
-      const yHalo = halo
-        ? gsap.quickTo(halo, "y", { duration: 0.58, ease: "power3.out" })
-        : null;
-      const xDot = dot
-        ? gsap.quickTo(dot, "x", { duration: 0.08, ease: "power2.out" })
-        : null;
-      const yDot = dot
-        ? gsap.quickTo(dot, "y", { duration: 0.08, ease: "power2.out" })
-        : null;
-
       const heroStage = rootRef.current?.querySelector(".hero-portrait-parallax");
       const heroCopy = rootRef.current?.querySelector(".hero-copy-parallax");
       const xStage = heroStage
@@ -339,21 +310,10 @@ export default function App() {
         : null;
 
       const onMove = (e) => {
-        sceneRef.current.pointerX = e.clientX;
-        sceneRef.current.pointerY = e.clientY;
-        sceneRef.current.pointerActive = true;
+        scrollRef.current.pointerX = e.clientX;
+        scrollRef.current.pointerY = e.clientY;
+        scrollRef.current.pointerActive = true;
 
-        if (ring && dot) {
-          ring.style.opacity = "1";
-          dot.style.opacity = "1";
-          if (halo) halo.style.opacity = "1";
-          xRing?.(e.clientX);
-          yRing?.(e.clientY);
-          xHalo?.(e.clientX);
-          yHalo?.(e.clientY);
-          xDot?.(e.clientX);
-          yDot?.(e.clientY);
-        }
         const nx = (e.clientX / window.innerWidth - 0.5) * 2;
         const ny = (e.clientY / window.innerHeight - 0.5) * 2;
         xStage?.(nx * -18);
@@ -364,62 +324,9 @@ export default function App() {
         ryCopy?.(nx * 2.6);
       };
 
-      const onOver = (e) => {
-        if (!ring || !labelEl) return;
-        const labeled = e.target?.closest("[data-cursor]");
-        const interactive = e.target?.closest("a, button, [role='button']");
-        const customText = labeled?.getAttribute("data-cursor") || "";
-
-        if (customText) {
-          labelEl.textContent = customText;
-          gsap.to(ring, {
-            width: 68,
-            height: 28,
-            borderRadius: 999,
-            borderColor: "rgba(220, 38, 38, 0.85)",
-            backgroundColor: "rgba(10, 10, 10, 0.85)",
-            scale: 1,
-            duration: 0.25,
-            ease: "power2.out",
-          });
-          gsap.to(labelEl, { opacity: 1, duration: 0.18 });
-          if (dot) gsap.to(dot, { opacity: 0, duration: 0.15 });
-        } else if (interactive) {
-          labelEl.textContent = "";
-          gsap.to(ring, {
-            width: 44,
-            height: 44,
-            borderRadius: 999,
-            borderColor: "rgba(220, 38, 38, 0.72)",
-            backgroundColor: "rgba(220, 38, 38, 0.04)",
-            scale: 1,
-            duration: 0.25,
-            ease: "power2.out",
-          });
-          gsap.to(labelEl, { opacity: 0, duration: 0.12 });
-          if (dot) gsap.to(dot, { opacity: 1, duration: 0.15 });
-        } else {
-          labelEl.textContent = "";
-          gsap.to(ring, {
-            width: 28,
-            height: 28,
-            borderRadius: 999,
-            borderColor: "rgba(245, 245, 247, 0.28)",
-            backgroundColor: "rgba(0, 0, 0, 0)",
-            scale: 1,
-            duration: 0.28,
-            ease: "power2.out",
-          });
-          gsap.to(labelEl, { opacity: 0, duration: 0.12 });
-          if (dot) gsap.to(dot, { opacity: 1, duration: 0.15 });
-        }
-      };
-
       window.addEventListener("pointermove", onMove, { passive: true });
-      window.addEventListener("pointerover", onOver, { passive: true });
       removePointerListeners = () => {
         window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerover", onOver);
       };
     }
 
@@ -665,7 +572,6 @@ export default function App() {
       // ================================================================
       // CHAPTER 02 — IMAX PINNED MANIFESTO + 3D ORB + SHOCKWAVE CLIMAX
       // ================================================================
-      let lastWordBucket = -1;
       const buildManifestoTl = (pinDistance) => {
         const tl = gsap.timeline({
           scrollTrigger: {
@@ -677,17 +583,9 @@ export default function App() {
             anticipatePin: 1,
             onUpdate: (self) => {
               manifestoProgressRef.current = self.progress;
-              if (self.progress > 0.06 && self.progress < 0.78) {
-                const bucket = Math.floor(self.progress * 12);
-                if (bucket !== lastWordBucket) {
-                  lastWordBucket = bucket;
-                  acoustics.playWordIlluminate((self.progress - 0.06) / 0.72);
-                }
-              }
               if (self.progress > 0.64 && !manifestoClimaxFired) {
                 manifestoClimaxFired = true;
                 setManifestoShockKey((k) => k + 1);
-                acoustics.playManifestoClimax();
               } else if (self.progress < 0.46) {
                 manifestoClimaxFired = false;
               }
@@ -949,16 +847,6 @@ export default function App() {
           start: "top 88%",
           end: "top 26%",
           scrub: 0.9,
-          onEnter: () => {
-            if (!vaultUnlockFired) {
-              vaultUnlockFired = true;
-              acoustics.playVaultUnlock();
-              acoustics.playLensSweep();
-            }
-          },
-          onLeaveBack: () => {
-            vaultUnlockFired = false;
-          },
         },
       });
 
@@ -1030,24 +918,26 @@ export default function App() {
         }
       );
 
-      gsap.fromTo(
-        ".archive-card",
-        { clipPath: "inset(0 0 24% 0)", y: 52, opacity: 0, scale: 0.96 },
-        {
-          clipPath: "inset(0 0 0% 0)",
-          y: 0,
-          opacity: 1,
-          scale: 1,
-          duration: 1.05,
-          stagger: 0.12,
-          ease: "expo.out",
-          scrollTrigger: {
-            trigger: ".archive-grid",
-            start: "top 86%",
-            toggleActions: "play none none reverse",
-          },
-        }
-      );
+      if (document.querySelector(".archive-card")) {
+        gsap.fromTo(
+          ".archive-card",
+          { clipPath: "inset(0 0 24% 0)", y: 52, opacity: 0, scale: 0.96 },
+          {
+            clipPath: "inset(0 0 0% 0)",
+            y: 0,
+            opacity: 1,
+            scale: 1,
+            duration: 1.05,
+            stagger: 0.12,
+            ease: "expo.out",
+            scrollTrigger: {
+              trigger: ".archive-grid",
+              start: "top 86%",
+              toggleActions: "play none none reverse",
+            },
+          }
+        );
+      }
 
       // ================================================================
       // CHAPTER 05 — DOMAINS 3D CURVED RUNWAY & MOBILE STICKY DECK
@@ -1056,11 +946,27 @@ export default function App() {
         const track = domainsTrackRef.current;
         if (!track) return;
 
+        const total = profile.domains.categories.length;
         const getScrollDistance = () =>
           Math.max(0, track.scrollWidth - window.innerWidth + 140);
 
-        let lastDomainBucket = 1;
+        let lastDomainIndex = 0;
         const cards = gsap.utils.toArray(".domain-panel");
+
+        const syncDomainProgress = (self) => {
+          domainsScrollTriggerRef.current = self;
+          if (domainsProgressRef.current) {
+            domainsProgressRef.current.style.transform = `scaleX(${self.progress})`;
+          }
+          const nextIdx = Math.min(
+            total - 1,
+            Math.max(0, Math.round(self.progress * (total - 1)))
+          );
+          if (nextIdx !== lastDomainIndex) {
+            lastDomainIndex = nextIdx;
+            setActiveDomainIndex(nextIdx);
+          }
+        };
 
         const updatePanelCurves = () => {
           const vCenter = window.innerWidth * 0.5;
@@ -1092,29 +998,19 @@ export default function App() {
             start: "top top",
             end: () => `+=${getScrollDistance() + 340}`,
             pin: true,
-            scrub: 0.95,
+            scrub: 0.45,
             anticipatePin: 1,
             invalidateOnRefresh: true,
-            onRefresh: () => updatePanelCurves(),
+            onRefresh: (self) => {
+              syncDomainProgress(self);
+              updatePanelCurves();
+            },
+            onEnter: (self) => syncDomainProgress(self),
+            onLeave: (self) => syncDomainProgress(self),
+            onEnterBack: (self) => syncDomainProgress(self),
+            onLeaveBack: (self) => syncDomainProgress(self),
             onUpdate: (self) => {
-              domainsScrollTriggerRef.current = self;
-              if (domainsProgressRef.current) {
-                domainsProgressRef.current.style.transform = `scaleX(${self.progress})`;
-              }
-              const active = Math.min(
-                profile.domains.categories.length,
-                Math.max(
-                  1,
-                  Math.round(
-                    self.progress * (profile.domains.categories.length - 1)
-                  ) + 1
-                )
-              );
-              if (active !== lastDomainBucket) {
-                lastDomainBucket = active;
-                setActiveDomainIdx(active);
-                acoustics.playDomainSlide(active);
-              }
+              syncDomainProgress(self);
               updatePanelCurves();
               const velSkew = Math.min(Math.max(self.getVelocity() / -950, -3.2), 3.2);
               gsap.to(cards, {
@@ -1171,8 +1067,8 @@ export default function App() {
             trigger: panel,
             start: "top 40%",
             end: "bottom 20%",
-            onEnter: () => setActiveDomainIdx(i + 1),
-            onEnterBack: () => setActiveDomainIdx(i + 1),
+            onEnter: () => setActiveDomainIndex(i),
+            onEnterBack: () => setActiveDomainIndex(i),
           });
           if (i < panels.length - 1) {
             gsap.to(panel, {
@@ -1214,7 +1110,6 @@ export default function App() {
             trigger: card,
             start: "top 86%",
             toggleActions: "play none none reverse",
-            onEnter: () => acoustics.playRadarLock(i),
           },
         });
         tl.fromTo(
@@ -1399,15 +1294,6 @@ export default function App() {
           start: "top 88%",
           end: "top 32%",
           scrub: 0.95,
-          onUpdate: (self) => {
-            if (self.progress > 0.68 && !finaleResolveFired) {
-              finaleResolveFired = true;
-              acoustics.playFinaleResolve();
-              acoustics.playLensSweep();
-            } else if (self.progress < 0.28) {
-              finaleResolveFired = false;
-            }
-          },
         },
       });
 
@@ -1495,7 +1381,7 @@ export default function App() {
       gsap.ticker.remove(tick);
       lenis.destroy();
       lenisRef.current = null;
-      acoustics.destroy();
+      audioEngine.destroy();
     };
   }, []);
 
@@ -1538,38 +1424,20 @@ export default function App() {
             <path d="M9 18c-4.51 2-5-2-7-2" />
           </svg>
         );
-      case "instagram":
-        return (
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={iconClass}
-            aria-hidden="true"
-          >
-            <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-            <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-          </svg>
-        );
       default:
         return null;
     }
   };
 
-  const formattedDomainIdx = String(activeDomainIdx).padStart(2, "0");
+  const formattedDomainIdx = String(activeDomainIndex + 1).padStart(2, "0");
   const totalDomains = String(profile.domains.categories.length).padStart(2, "0");
 
   return (
-    <div ref={rootRef} className="relative min-h-screen bg-[#000000] text-[#F5F5F7]">
-      {/* Real-time WebGL liquid-obsidian cinema shader backdrop */}
-      <WebGLCinemaBackdrop sceneRef={sceneRef} />
-
-      {/* 3-strata cinema particle atmosphere + velocity warp streaks + click ripples */}
-      <CinemaAtmosphere sceneRef={sceneRef} />
+    <div ref={rootRef} className="relative min-h-screen bg-transparent text-[#F5F5F7]">
+      {/* Persistent full-viewport atmospheric 3D stage (lazy-loaded with 2D radial-fog skeleton) */}
+      <Suspense fallback={<ObsidianFogFallback />}>
+        <AtmosphericStage scrollRef={scrollRef} />
+      </Suspense>
 
       {/* Widescreen anamorphic letterbox bars during Manifesto & Domains */}
       <CinemaLetterbox active={activeChapter === 1 || activeChapter === 4} />
@@ -1577,27 +1445,8 @@ export default function App() {
       {/* 3% subtle SVG film-grain overlay */}
       <div className="film-grain-overlay" aria-hidden="true" />
 
-      {/* Adaptive Desktop Precision Reticle Cursor + Trailing Halo (pointer:fine only) */}
-      <div
-        ref={cursorHaloRef}
-        aria-hidden="true"
-        className="pointer-events-none fixed top-0 left-0 z-[94] hidden h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.12)_0%,transparent_70%)] opacity-0 transition-opacity duration-300 lg:block"
-      />
-      <div
-        ref={cursorRingRef}
-        aria-hidden="true"
-        className="pointer-events-none fixed top-0 left-0 z-[95] hidden h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#F5F5F7]/28 opacity-0 transition-opacity duration-300 lg:flex"
-      >
-        <span
-          ref={cursorLabelRef}
-          className="font-mono-tech text-[8.5px] font-medium tracking-[0.2em] text-[#F5F5F7] opacity-0"
-        />
-      </div>
-      <div
-        ref={cursorDotRef}
-        aria-hidden="true"
-        className="pointer-events-none fixed top-0 left-0 z-[96] hidden h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#F5F5F7] opacity-0 transition-opacity duration-300 lg:block"
-      />
+      {/* Non-overlapping tactical reticle cursor + offset contextual badge (pointer:fine only) */}
+      <TacticalCursor />
 
       {/* Top viewport edge: 1.5px crimson reading-progress hairline */}
       <div
@@ -1617,22 +1466,22 @@ export default function App() {
         className={`pointer-events-none fixed top-0 right-0 left-0 z-40 flex items-center justify-between px-5 pt-5 pb-5 transition-all duration-500 sm:px-10 lg:px-14 ${
           isScrolled
             ? "header-scrolled-glass"
-            : "bg-gradient-to-b from-black/95 via-black/65 to-transparent pb-8"
+            : "bg-gradient-to-b from-[#07090d]/88 via-[#07090d]/45 to-transparent pb-8"
         }`}
       >
-        <span className="font-mono-tech select-none text-[11px] tracking-[0.28em] text-[#86868B]">
+        <span className="pointer-events-auto inline-flex items-center rounded-full border border-white/10 bg-black/65 px-3 py-1.5 font-mono-tech select-none text-[11px] tracking-[0.28em] text-[#F5F5F7]/90 backdrop-blur-md">
           {profile.monogram}
         </span>
 
         <button
           type="button"
           data-cursor="AUDIO"
+          aria-pressed={audioOn}
           onClick={handleToggleAudio}
-          onMouseEnter={() => acoustics.playHover(0.35)}
           aria-label={
             audioOn
-              ? "Mute cinema score and micro-acoustics"
-              : "Enable cinema score and micro-acoustics"
+              ? "Mute spatial audio engine"
+              : "Enable spatial audio engine"
           }
           className={`pointer-events-auto inline-flex cursor-pointer items-center gap-2.5 rounded-full border px-3.5 py-1.5 font-mono-tech text-[10px] tracking-[0.22em] backdrop-blur-md transition-all duration-300 ${
             audioOn
@@ -1653,7 +1502,6 @@ export default function App() {
               <span className="eq-bar-1 h-full w-[1.5px] origin-bottom bg-[#DC2626]/95" />
               <span className="eq-bar-2 h-full w-[1.5px] origin-bottom bg-[#F5F5F7]/90" />
               <span className="eq-bar-3 h-full w-[1.5px] origin-bottom bg-[#DC2626]/95" />
-              <span className="eq-bar-4 h-full w-[1.5px] origin-bottom bg-[#F5F5F7]/80" />
             </span>
           )}
         </button>
@@ -1726,7 +1574,11 @@ export default function App() {
                 </p>
               </div>
 
-              <div className="hero-title-layer will-change-transform">
+              <div className="hero-title-layer relative will-change-transform">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-x-28 -inset-y-20 -z-10 bg-[radial-gradient(ellipse_55%_48%_at_50%_50%,rgba(7,9,13,0.82)_0%,rgba(7,9,13,0.46)_42%,rgba(7,9,13,0)_74%)]"
+                />
                 <h1
                   className="hero-h1-desktop font-display mt-5 hidden whitespace-nowrap font-bold tracking-[-0.03em] text-[#F5F5F7] [text-shadow:0_4px_24px_rgba(0,0,0,0.85)] lg:block"
                   style={{ fontSize: "clamp(2.35rem, 4.15vw, 4.55rem)", lineHeight: 1.02 }}
@@ -1789,7 +1641,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="1"
-          className="chapter-manifesto relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#000000]/45 px-6 py-24 sm:px-10 lg:px-14"
+          className="chapter-manifesto relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-black/35 px-6 py-24 sm:px-10 lg:px-14"
         >
           {/* 3D Geodesic Meridian Sphere synced to Manifesto scroll progress */}
           <ManifestoOrbCanvas progressRef={manifestoProgressRef} />
@@ -1896,7 +1748,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="2"
-          className="relative overflow-x-clip bg-[#000000]/55 px-6 pt-32 pb-20 sm:px-10 lg:px-14 lg:pt-40"
+          className="relative overflow-x-clip bg-black/50 px-6 pt-32 pb-20 sm:px-10 lg:px-14 lg:pt-40"
         >
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
@@ -1913,7 +1765,7 @@ export default function App() {
             </p>
 
             <div className="mt-14 grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">
-              {/* Left Sticky Institutional Monolith with Orbit Beam & Coordinates */}
+              {/* Left Sticky Institutional Monolith with Orbit Beam */}
               <div className="lg:col-span-5">
                 <div className="lg:sticky lg:top-28">
                   <SpotlightCard orbitBorder className="edu-card overflow-hidden">
@@ -1955,13 +1807,7 @@ export default function App() {
                         </p>
                       </div>
 
-                      <div className="mt-6 flex items-center justify-between border-t border-white/[0.06] pt-4">
-                        <span className="font-mono-tech text-[9.5px] tracking-[0.2em] text-[#86868B]/80">
-                          16.46°N · 80.50°E · AMARAVATI
-                        </span>
-                      </div>
-
-                      <div className="mt-5 flex items-center gap-2">
+                      <div className="mt-6 flex items-center gap-2 border-t border-white/[0.06] pt-5">
                         {profile.academic.biography.map((_, i) => (
                           <span
                             key={i}
@@ -2050,12 +1896,7 @@ export default function App() {
                 (item, index) => (
                   <span
                     key={`top-${item}-${index}`}
-                    onMouseEnter={(e) =>
-                      acoustics.playSkillHover(
-                        index,
-                        (e.clientX / window.innerWidth - 0.5) * 0.7
-                      )
-                    }
+                    onMouseEnter={() => audioEngine.playHoverTick()}
                     className="font-display inline-flex cursor-default items-center text-lg font-semibold tracking-[0.04em] whitespace-nowrap text-[#F5F5F7]/80 uppercase transition-colors duration-300 hover:text-[#DC2626] sm:text-2xl"
                   >
                     <span>{item}</span>
@@ -2081,12 +1922,7 @@ export default function App() {
               ].map((item, index) => (
                 <span
                   key={`bot-${item}-${index}`}
-                  onMouseEnter={(e) =>
-                    acoustics.playSkillHover(
-                      index + 3,
-                      (e.clientX / window.innerWidth - 0.5) * 0.7
-                    )
-                  }
+                  onMouseEnter={() => audioEngine.playHoverTick()}
                   className="font-mono-tech inline-flex cursor-default items-center text-[11px] tracking-[0.26em] whitespace-nowrap text-[#86868B] uppercase transition-colors duration-300 hover:text-[#F5F5F7]"
                 >
                   <span>{item}</span>
@@ -2102,7 +1938,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="3"
-          className="relative overflow-x-clip bg-[#000000]/45 px-6 py-32 sm:px-10 lg:px-14 lg:py-40"
+          className="relative overflow-x-clip bg-black/40 px-6 py-32 sm:px-10 lg:px-14 lg:py-40"
         >
           {/* Twin volumetric diagonal museum spotlight cones swaying softly */}
           <div
@@ -2126,7 +1962,7 @@ export default function App() {
               {profile.honours.eyebrow}
             </p>
 
-            {/* Vault Shutter Stage */}
+            {/* Vault Shutter Stage — Single Merged Flagship YIP 6.0 Showcase */}
             <div className="vault-stage relative mt-14 overflow-hidden rounded-2xl">
               <div
                 aria-hidden="true"
@@ -2141,13 +1977,13 @@ export default function App() {
                 className="vault-seam pointer-events-none absolute inset-y-0 left-1/2 z-30 w-[1.5px] -translate-x-1/2 origin-center bg-[#DC2626] shadow-[0_0_24px_rgba(220,38,38,0.9)]"
               />
 
-              {/* Flagship Distinction Monolith with Orbiting Perimeter Beam */}
+              {/* Flagship Distinction Monolith with Orbiting Perimeter Beam & Merged Orbital Seal */}
               <div
                 ref={flagshipCardRef}
                 onMouseMove={handleFlagshipMove}
                 onMouseLeave={handleFlagshipLeave}
                 style={{ "--vx": "50%", "--vy": "50%" }}
-                className="flagship-card relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0A0A0A] p-8 will-change-transform sm:p-14 lg:p-20"
+                className="flagship-card group relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0A0A0A] p-8 will-change-transform sm:p-14 lg:p-16"
               >
                 <div
                   aria-hidden="true"
@@ -2174,144 +2010,175 @@ export default function App() {
                   {profile.honours.flagship.watermark}
                 </div>
 
-                <div className="relative z-10 max-w-3xl">
-                  <div className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.1] bg-[#111111] px-4 py-1.5">
-                    <span className="relative flex h-2 w-2 items-center justify-center">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#DC2626] opacity-75" />
-                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
-                    </span>
-                    <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#F5F5F7]">
-                      {profile.honours.flagship.badge}
-                    </span>
+                <div className="relative z-10 grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+                  <div className="lg:col-span-7 xl:col-span-8">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.1] bg-[#111111] px-4 py-1.5">
+                        <span className="relative flex h-2 w-2 items-center justify-center">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#DC2626] opacity-75" />
+                          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
+                        </span>
+                        <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#F5F5F7]">
+                          {profile.honours.flagship.badge}
+                        </span>
+                      </div>
+                      <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#86868B]">
+                        {profile.honours.flagship.category}
+                      </span>
+                    </div>
+
+                    <h2 className="font-display mt-8 text-3xl font-bold tracking-[-0.025em] text-[#F5F5F7] sm:text-5xl lg:text-[3.4rem]">
+                      {profile.honours.flagship.title}
+                    </h2>
+
+                    <p className="mt-6 max-w-2xl text-base leading-relaxed text-[#86868B] sm:text-lg lg:text-xl">
+                      {profile.honours.flagship.description}
+                    </p>
+
+                    <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-5">
+                      <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[#86868B]">
+                        {profile.honours.flagship.issuer}
+                      </span>
+                      <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#DC2626]">
+                        {profile.honours.flagship.year}
+                      </span>
+                    </div>
                   </div>
 
-                  <h2 className="font-display mt-8 text-3xl font-bold tracking-[-0.025em] text-[#F5F5F7] sm:text-5xl lg:text-6xl">
-                    {profile.honours.flagship.title}
-                  </h2>
+                  {/* Merged 4-Ring Holographic Archival Astrolabe Medallion */}
+                  <div className="lg:col-span-5 xl:col-span-4">
+                    <div className="relative flex aspect-[16/11] w-full items-center justify-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#0E0E10]/90 lg:aspect-square">
+                      <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 h-2.5 w-2.5 border-t border-l border-white/25 transition-colors duration-300 group-hover:border-[#DC2626]/85" />
+                      <span aria-hidden="true" className="pointer-events-none absolute top-2.5 right-2.5 h-2.5 w-2.5 border-t border-r border-white/25 transition-colors duration-300 group-hover:border-[#DC2626]/85" />
+                      <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-2.5 h-2.5 w-2.5 border-b border-l border-white/25 transition-colors duration-300 group-hover:border-[#DC2626]/85" />
+                      <span aria-hidden="true" className="pointer-events-none absolute right-2.5 bottom-2.5 h-2.5 w-2.5 border-r border-b border-white/25 transition-colors duration-300 group-hover:border-[#DC2626]/85" />
 
-                  <p className="mt-6 text-base leading-relaxed text-[#86868B] sm:text-lg lg:text-xl">
-                    {profile.honours.flagship.description}
-                  </p>
+                      <div className="relative flex flex-col items-center justify-center gap-4 px-6 text-center">
+                        <div className="relative flex h-36 w-36 items-center justify-center transition-transform duration-700 group-hover:scale-105 sm:h-40 sm:w-40">
+                          <span
+                            aria-hidden="true"
+                            className="shuttle-impact-ring absolute inset-3 rounded-full border border-[#DC2626]/35"
+                          />
+                          <svg viewBox="0 0 100 100" className="animate-slow-orbit absolute inset-0 h-full w-full" aria-hidden="true">
+                            <circle cx="50" cy="50" r="48" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="0.7" strokeDasharray="3 5" />
+                          </svg>
+                          <svg viewBox="0 0 100 100" className="animate-slow-orbit-reverse absolute inset-2 h-[calc(100%-16px)] w-[calc(100%-16px)]" aria-hidden="true">
+                            <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(220,38,38,0.42)" strokeWidth="0.85" strokeDasharray="18 24" />
+                          </svg>
+                          <svg viewBox="0 0 100 100" className="animate-slow-orbit-fast absolute inset-4 h-[calc(100%-32px)] w-[calc(100%-32px)]" aria-hidden="true">
+                            <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(245,245,247,0.2)" strokeWidth="0.65" />
+                            <circle cx="50" cy="8" r="2.6" fill="#DC2626" />
+                            <circle cx="50" cy="92" r="1.8" fill="#F5F5F7" />
+                          </svg>
+                          <div className="flex h-14 w-14 items-center justify-center rounded-full border border-white/[0.15] bg-[#0A0A0A] shadow-[0_0_24px_rgba(220,38,38,0.2)]">
+                            <Award className="h-6 w-6 text-[#F5F5F7]/90" />
+                          </div>
+                        </div>
+                        <span className="font-mono-tech text-[10px] tracking-[0.26em] text-[#86868B]">
+                          ARCHIVAL SEAL · VERIFIED
+                        </span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Credential Archive Exhibition Plate */}
-            <div
-              className={`archive-grid mt-10 grid grid-cols-1 gap-6 ${
-                profile.honours.archive.length === 1
-                  ? "md:grid-cols-1"
-                  : "md:grid-cols-2 lg:grid-cols-3"
-              }`}
-            >
-              {profile.honours.archive.map((item) => {
-                const hasImage = Boolean(item.image);
-                const isSingle = profile.honours.archive.length === 1;
-                return (
-                  <SpotlightCard
-                    key={item.id}
-                    cursorLabel={hasImage ? "INSPECT" : undefined}
-                    className={`archive-card p-7 sm:p-10 ${
-                      hasImage ? "cursor-pointer" : ""
-                    }`}
-                  >
-                    <div
-                      onClick={() => {
-                        if (hasImage) {
-                          acoustics.playClick();
-                          setLightboxItem(item);
-                        }
-                      }}
-                      role={hasImage ? "button" : undefined}
-                      tabIndex={hasImage ? 0 : undefined}
-                      onKeyDown={(e) => {
-                        if (hasImage && (e.key === "Enter" || e.key === " ")) {
-                          e.preventDefault();
-                          acoustics.playClick();
-                          setLightboxItem(item);
-                        }
-                      }}
-                      className={`flex h-full flex-col justify-between gap-8 ${
-                        isSingle ? "lg:flex-row lg:items-center lg:gap-12" : ""
+            {/* Credential Archive Exhibition Plate (rendered only when additional credentials exist) */}
+            {profile.honours.archive.length > 0 && (
+              <div
+                className={`archive-grid mt-10 grid grid-cols-1 gap-6 ${
+                  profile.honours.archive.length === 1
+                    ? "md:grid-cols-1"
+                    : "md:grid-cols-2 lg:grid-cols-3"
+                }`}
+              >
+                {profile.honours.archive.map((item) => {
+                  const hasImage = Boolean(item.image);
+                  const isSingle = profile.honours.archive.length === 1;
+                  return (
+                    <SpotlightCard
+                      key={item.id}
+                      reticle
+                      cursorLabel={hasImage ? "INSPECT" : undefined}
+                      className={`archive-card p-7 sm:p-10 ${
+                        hasImage ? "cursor-pointer" : ""
                       }`}
                     >
-                      {/* Upgraded 4-Ring Holographic Archival Astrolabe */}
                       <div
-                        className={`relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-xl border border-white/[0.07] bg-[#0E0E10] ${
-                          isSingle ? "w-full lg:w-[390px] lg:shrink-0" : "w-full"
+                        onClick={() => {
+                          if (hasImage) {
+                            audioEngine.playClickSnap();
+                            setLightboxItem(item);
+                          }
+                        }}
+                        role={hasImage ? "button" : undefined}
+                        tabIndex={hasImage ? 0 : undefined}
+                        onKeyDown={(e) => {
+                          if (hasImage && (e.key === "Enter" || e.key === " ")) {
+                            e.preventDefault();
+                            audioEngine.playClickSnap();
+                            setLightboxItem(item);
+                          }
+                        }}
+                        className={`flex h-full flex-col justify-between gap-8 ${
+                          isSingle ? "lg:flex-row lg:items-center lg:gap-12" : ""
                         }`}
                       >
-                        {hasImage ? (
-                          <img
-                            src={item.image}
-                            alt={item.title}
-                            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
-                          />
-                        ) : (
-                          <div className="relative flex flex-col items-center justify-center gap-3 px-6 text-center">
-                            <div className="relative flex h-32 w-32 items-center justify-center transition-transform duration-700 group-hover:scale-105">
-                              {/* Soft pulse outer aura */}
-                              <span
-                                aria-hidden="true"
-                                className="shuttle-impact-ring absolute inset-3 rounded-full border border-[#DC2626]/35"
-                              />
-                              <svg viewBox="0 0 100 100" className="animate-slow-orbit absolute inset-0 h-full w-full" aria-hidden="true">
-                                <circle cx="50" cy="50" r="48" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="0.7" strokeDasharray="3 5" />
-                              </svg>
-                              <svg viewBox="0 0 100 100" className="animate-slow-orbit-reverse absolute inset-2 h-[calc(100%-16px)] w-[calc(100%-16px)]" aria-hidden="true">
-                                <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(220,38,38,0.36)" strokeWidth="0.85" strokeDasharray="18 24" />
-                              </svg>
-                              <svg viewBox="0 0 100 100" className="animate-slow-orbit-fast absolute inset-4 h-[calc(100%-32px)] w-[calc(100%-32px)]" aria-hidden="true">
-                                <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(245,245,247,0.2)" strokeWidth="0.65" />
-                                <circle cx="50" cy="8" r="2.6" fill="#DC2626" />
-                                <circle cx="50" cy="92" r="1.8" fill="#F5F5F7" />
-                              </svg>
-                              <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/[0.15] bg-[#0A0A0A]">
-                                <Award className="h-5 w-5 text-[#F5F5F7]/85" />
-                              </div>
+                        <div
+                          className={`relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-xl border border-white/[0.07] bg-[#0E0E10] ${
+                            isSingle ? "w-full lg:w-[390px] lg:shrink-0" : "w-full"
+                          }`}
+                        >
+                          {hasImage ? (
+                            <img
+                              src={item.image}
+                              alt={item.title}
+                              className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                            />
+                          ) : (
+                            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/[0.15] bg-[#0A0A0A]">
+                              <Award className="h-5 w-5 text-[#F5F5F7]/85" />
                             </div>
-                            <span className="font-mono-tech text-[10px] tracking-[0.26em] text-[#86868B]">
-                              ARCHIVAL SEAL · VERIFIED
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex flex-1 flex-col justify-between">
-                        <div>
-                          <div className="flex items-center justify-between gap-4">
-                            <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#86868B]">
-                              {item.category}
-                            </span>
-                            <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[#86868B]">
-                              {item.year}
-                            </span>
-                          </div>
-
-                          <h3 className="font-display mt-4 text-xl font-semibold tracking-[-0.015em] text-[#F5F5F7] sm:text-2xl lg:text-3xl">
-                            {item.title}
-                          </h3>
-                          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#86868B] sm:text-base">
-                            {item.summary}
-                          </p>
-                        </div>
-
-                        <div className="mt-8 flex items-center justify-between border-t border-white/[0.07] pt-5">
-                          <span className="font-mono-tech text-[10px] tracking-[0.18em] text-[#86868B]">
-                            {item.issuer}
-                          </span>
-                          {hasImage && (
-                            <span className="font-mono-tech inline-flex items-center gap-1.5 text-[10px] tracking-[0.2em] text-[#F5F5F7]">
-                              INSPECT <ArrowUpRight className="h-3.5 w-3.5" />
-                            </span>
                           )}
                         </div>
+
+                        <div className="flex flex-1 flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between gap-4">
+                              <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#86868B]">
+                                {item.category}
+                              </span>
+                              <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[#86868B]">
+                                {item.year}
+                              </span>
+                            </div>
+
+                            <h3 className="font-display mt-4 text-xl font-semibold tracking-[-0.015em] text-[#F5F5F7] sm:text-2xl lg:text-3xl">
+                              {item.title}
+                            </h3>
+                            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#86868B] sm:text-base">
+                              {item.summary}
+                            </p>
+                          </div>
+
+                          <div className="mt-8 flex items-center justify-between border-t border-white/[0.07] pt-5">
+                            <span className="font-mono-tech text-[10px] tracking-[0.18em] text-[#86868B]">
+                              {item.issuer}
+                            </span>
+                            {hasImage && (
+                              <span className="font-mono-tech inline-flex items-center gap-1.5 text-[10px] tracking-[0.2em] text-[#F5F5F7]">
+                                INSPECT <ArrowUpRight className="h-3.5 w-3.5" />
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </SpotlightCard>
-                );
-              })}
-            </div>
+                    </SpotlightCard>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </section>
 
@@ -2320,7 +2187,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="4"
-          className="chapter-domains relative overflow-x-clip bg-[#000000]/50 py-24 lg:flex lg:min-h-screen lg:flex-col lg:justify-center lg:pt-24 lg:pb-10"
+          className="chapter-domains relative overflow-x-clip bg-black/45 py-24 lg:flex lg:min-h-screen lg:flex-col lg:justify-center lg:pt-24 lg:pb-10"
         >
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
@@ -2350,7 +2217,7 @@ export default function App() {
                 <div className="flex items-center gap-4">
                   <div className="flex items-center gap-2">
                     {profile.domains.categories.map((cat, idx) => {
-                      const active = idx + 1 === activeDomainIdx;
+                      const active = idx === activeDomainIndex;
                       return (
                         <button
                           key={cat.index}
@@ -2358,6 +2225,7 @@ export default function App() {
                           data-cursor="JUMP"
                           onClick={() => handleJumpToDomain(idx)}
                           aria-label={`Jump to domain ${cat.index}: ${cat.title}`}
+                          aria-current={active ? "true" : undefined}
                           className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${
                             active
                               ? "w-5 bg-[#DC2626] shadow-[0_0_8px_rgba(220,38,38,0.85)]"
@@ -2390,14 +2258,18 @@ export default function App() {
               className="flex flex-col gap-6 will-change-transform lg:w-max lg:flex-row lg:gap-8"
             >
               {profile.domains.categories.map((cat, cIdx) => {
-                const isCentered = cIdx + 1 === activeDomainIdx;
+                const isCentered = cIdx === activeDomainIndex;
                 return (
                   <div
                     key={cat.index}
                     style={{ top: `calc(4.75rem + ${cIdx * 10}px)` }}
                     className="domain-panel sticky w-full will-change-transform lg:static lg:w-[490px] lg:shrink-0"
                   >
-                    <SpotlightCard className="monolith-shadow relative h-full overflow-hidden lg:min-h-[410px]">
+                    <SpotlightCard
+                      reticle
+                      active={isCentered}
+                      className="monolith-shadow relative h-full overflow-hidden lg:min-h-[410px]"
+                    >
                       {/* Active crimson top laser bar hugging card edge */}
                       <div
                         aria-hidden="true"
@@ -2432,15 +2304,10 @@ export default function App() {
                           </h3>
 
                           <div className="mt-6 flex flex-wrap gap-2">
-                            {cat.items.map((skill, sIdx) => (
+                            {cat.items.map((skill) => (
                               <span
                                 key={skill}
-                                onMouseEnter={(e) =>
-                                  acoustics.playSkillHover(
-                                    sIdx + cIdx,
-                                    (e.clientX / window.innerWidth - 0.5) * 0.65
-                                  )
-                                }
+                                onMouseEnter={() => audioEngine.playHoverTick()}
                                 className="cursor-default rounded-md border border-white/[0.08] bg-[#111111]/88 px-3 py-1.5 font-mono-tech text-[11px] text-[#F5F5F7]/88 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#DC2626]/50 hover:text-white"
                               >
                                 {skill}
@@ -2466,7 +2333,7 @@ export default function App() {
         {/* ================================================================
             CHAPTER 06 — AUTONOMOUS COMMAND & VENTURE CURTAIN ROWS
             ================================================================ */}
-        <section data-chapter="5" className="relative overflow-x-clip bg-[#000000]/55">
+        <section data-chapter="5" className="relative overflow-x-clip bg-black/50">
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
           {/* Part A — Autonomous & Defence Systems */}
@@ -2572,13 +2439,7 @@ export default function App() {
                 {profile.venture.pillars.map((pillar) => (
                   <div
                     key={pillar.number}
-                    onMouseEnter={(e) => {
-                      const pan =
-                        typeof window !== "undefined"
-                          ? (e.clientX / window.innerWidth - 0.5) * 0.55
-                          : 0;
-                      acoustics.playHover(pan);
-                    }}
+                    onMouseEnter={() => audioEngine.playHoverTick()}
                     className="venture-item group relative grid grid-cols-1 gap-4 overflow-hidden px-3 py-10 transition-colors duration-500 sm:grid-cols-12 sm:items-baseline sm:gap-8 sm:px-6 sm:py-12"
                   >
                     <div
@@ -2615,7 +2476,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="6"
-          className="relative overflow-x-clip bg-[#000000]/45 px-6 pt-32 pb-16 sm:px-10 lg:px-14 lg:pt-40"
+          className="relative overflow-x-clip bg-black/40 px-6 pt-32 pb-16 sm:px-10 lg:px-14 lg:pt-40"
         >
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
@@ -2739,10 +2600,11 @@ export default function App() {
                 </span>
               </h2>
 
-              <div className="contact-grid relative z-10 mt-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="contact-grid relative z-10 mt-16 grid grid-cols-1 gap-5 md:grid-cols-3">
                 {profile.correspondence.links.map((link) => (
                   <SpotlightCard
                     key={link.id}
+                    reticle
                     cursorLabel="OPEN"
                     className="contact-card p-6"
                   >
@@ -2764,8 +2626,7 @@ export default function App() {
                           href={link.href}
                           target={link.external ? "_blank" : undefined}
                           rel={link.external ? "noopener noreferrer" : undefined}
-                          onClick={() => acoustics.playClick()}
-                          onMouseEnter={() => acoustics.playHover(0)}
+                          onClick={() => audioEngine.playClickSnap()}
                           className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-[#F5F5F7] transition-colors hover:text-white"
                         >
                           <span className="truncate">{link.value}</span>
@@ -2793,7 +2654,6 @@ export default function App() {
                       type="button"
                       data-cursor="TOP"
                       onClick={handleScrollTop}
-                      onMouseEnter={() => acoustics.playHover(0.45)}
                       aria-label="Scroll back to top"
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#0A0A0A] px-3.5 py-1.5 font-mono-tech text-[10px] tracking-[0.22em] text-[#86868B] transition-all duration-300 hover:border-[#DC2626]/55 hover:text-[#F5F5F7]"
                     >
@@ -2826,7 +2686,7 @@ export default function App() {
           aria-modal="true"
           aria-label={lightboxItem.title}
           onClick={() => {
-            acoustics.playClick();
+            audioEngine.playClickSnap();
             setLightboxItem(null);
           }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-6 backdrop-blur-md"
@@ -2847,7 +2707,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  acoustics.playClick();
+                  audioEngine.playClickSnap();
                   setLightboxItem(null);
                 }}
                 aria-label="Close credential preview"

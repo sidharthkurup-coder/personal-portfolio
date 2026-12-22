@@ -22,7 +22,7 @@ export const profile = {
   academic: {
     eyebrow: "01 // ACADEMIC FOUNDATION",
     institution: "SRM University-AP",
-    degree: "Bachelor of Technology (B.Tech) — Computer Science and Engineering",
+    degree: "B.Tech — Computer Science and Engineering (Core)",
     year: "First Year — Currently Pursuing",
     biography: [
       "Operating at the intersection of Artificial Intelligence, Machine Learning, Cybersecurity, Computer Science, and advanced engineering—building a rigorous technical foundation aimed at real-world systems.",
@@ -50,6 +50,9 @@ export const profile = {
     flagship: {
       watermark: "YIP 6.0",
       badge: "STATE-LEVEL WINNER",
+      category: "INNOVATION & IDEATION",
+      issuer: "Young Innovators Programme",
+      year: "YIP 6.0",
       title: "Young Innovators Programme (YIP 6.0)",
       description:
         "Recognised at the state level for original idea development, creative problem-solving, and technology-driven solutions—anchoring a commitment to turning bold concepts into practical reality.",
@@ -62,18 +65,7 @@ export const profile = {
      * 3. Set `image: null` if you want to display an entry with the monochrome archival seal
      *    before uploading a scan.
      */
-    archive: [
-      {
-        id: "yip-6-state-winner",
-        title: "Young Innovators Programme (YIP 6.0) — State-Level Winner",
-        issuer: "Young Innovators Programme",
-        year: "YIP 6.0",
-        category: "INNOVATION & IDEATION",
-        image: null,
-        summary:
-          "State-level recognition for original idea development, structured problem-solving, and technology-driven solution design.",
-      },
-    ],
+    archive: [],
   },
 
   domains: {
@@ -306,13 +298,6 @@ export const profile = {
         label: "GitHub",
         value: "sidharthkurup-coder",
         href: "https://github.com/sidharthkurup-coder",
-        external: true,
-      },
-      {
-        id: "instagram",
-        label: "Instagram",
-        value: "@its_.me_sid",
-        href: "https://www.instagram.com/its_.me_sid/",
         external: true,
       },
     ],

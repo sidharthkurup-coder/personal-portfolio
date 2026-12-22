@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { Check, Copy } from "lucide-react";
-import { acoustics } from "../utils/acoustics";
+import { audioEngine } from "../audio/SpatialAudioEngine";
 
 const SCRAMBLE_GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/·";
 const CHESS_FILES = ["A", "B", "C", "D", "E", "F", "G", "H"];
@@ -30,6 +30,8 @@ export function SpotlightCard({
   className = "",
   tilt = true,
   orbitBorder = false,
+  reticle = false,
+  active = false,
   cursorLabel,
 }) {
   const cardRef = useRef(null);
@@ -57,14 +59,6 @@ export function SpotlightCard({
     }
   };
 
-  const handleMouseEnter = (e) => {
-    const pan =
-      typeof window !== "undefined"
-        ? (e.clientX / window.innerWidth - 0.5) * 0.65
-        : 0;
-    acoustics.playHover(pan);
-  };
-
   const handleMouseLeave = () => {
     const el = cardRef.current;
     if (!el || !tilt) return;
@@ -77,19 +71,48 @@ export function SpotlightCard({
     });
   };
 
+  const bracketTone = active
+    ? "border-[#DC2626]/90"
+    : "border-white/25 group-hover:border-[#DC2626]/80";
+
   return (
     <div
       ref={cardRef}
       data-cursor={cursorLabel || undefined}
       onMouseMove={handleMouseMove}
-      onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`group relative rounded-xl border border-white/[0.08] bg-[#0A0A0A] will-change-transform transition-colors duration-500 hover:border-white/[0.16] ${className}`}
+      className={`group relative rounded-xl border bg-[#0A0A0A] will-change-transform transition-colors duration-500 ${
+        active
+          ? "border-[#DC2626]/40 shadow-[0_0_28px_rgba(220,38,38,0.12)]"
+          : "border-white/[0.08] hover:border-white/[0.16]"
+      } ${className}`}
       style={{
         "--mx": "50%",
         "--my": "50%",
       }}
     >
+      {/* Optional corner reticle brackets */}
+      {reticle && (
+        <>
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-2.5 left-2.5 z-20 h-2.5 w-2.5 border-t border-l transition-colors duration-300 ${bracketTone}`}
+          />
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-2.5 right-2.5 z-20 h-2.5 w-2.5 border-t border-r transition-colors duration-300 ${bracketTone}`}
+          />
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute bottom-2.5 left-2.5 z-20 h-2.5 w-2.5 border-b border-l transition-colors duration-300 ${bracketTone}`}
+          />
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute right-2.5 bottom-2.5 z-20 h-2.5 w-2.5 border-r border-b transition-colors duration-300 ${bracketTone}`}
+          />
+        </>
+      )}
+
       {/* Optional rotating metallic + crimson perimeter beam tracer */}
       {orbitBorder && (
         <div
@@ -305,15 +328,14 @@ export function ChapterRail({ activeChapter, onSelectChapter }) {
             type="button"
             data-cursor="JUMP"
             onClick={() => {
-              acoustics.playClick();
+              audioEngine.playClickSnap();
               onSelectChapter(idx);
             }}
-            onMouseEnter={() => acoustics.playHover(0.55)}
             aria-label={`Jump to chapter ${ch.id}: ${ch.label}`}
             aria-current={active ? "location" : undefined}
-            className="group flex cursor-pointer items-center gap-2.5 py-0.5 focus:outline-none"
+            className="group flex cursor-pointer items-center gap-2.5 rounded-full py-0.5"
           >
-            <span className="font-mono-tech translate-x-1 rounded-full border border-white/[0.12] bg-black/90 px-2.5 py-0.5 text-[9px] tracking-[0.2em] text-[#F5F5F7] uppercase opacity-0 backdrop-blur-md transition-all duration-250 group-hover:translate-x-0 group-hover:opacity-100">
+            <span className="font-mono-tech translate-x-1 rounded-full border border-white/[0.12] bg-black/90 px-2.5 py-0.5 text-[9px] tracking-[0.2em] text-[#F5F5F7] uppercase opacity-0 backdrop-blur-md transition-all duration-250 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
               {ch.id} · {ch.label}
             </span>
             <span
@@ -339,7 +361,7 @@ export function CopyBurstButton({ copied, onCopy }) {
   const handleClick = () => {
     setBurstKey((k) => k + 1);
     onCopy();
-    acoustics.playSparkBurst();
+    audioEngine.playClickSnap();
   };
 
   return (
@@ -347,7 +369,6 @@ export function CopyBurstButton({ copied, onCopy }) {
       type="button"
       data-cursor="COPY"
       onClick={handleClick}
-      onMouseEnter={() => acoustics.playHover(-0.25)}
       aria-label="Copy email address"
       className="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#111111] px-2.5 py-1 font-mono-tech text-[10px] tracking-[0.14em] text-[#86868B] transition-all duration-300 hover:border-[#DC2626]/45 hover:text-[#F5F5F7]"
     >
@@ -389,7 +410,7 @@ export function CopyBurstButton({ copied, onCopy }) {
 
 /**
  * Interactive 8x8 geometric architectural chess board card with autonomous grandmaster
- * preview pulse when idle, instant hover takeover, knight/diagonal echoes, and ebony taps.
+ * preview pulse when idle, instant hover takeover, knight/diagonal echoes, and tactile ticks.
  */
 export function ChessMatrixCard({ title, subtitle, description }) {
   const [hoveredIdx, setHoveredIdx] = useState(null);
@@ -444,7 +465,7 @@ export function ChessMatrixCard({ title, subtitle, description }) {
               key={idx}
               onMouseEnter={() => {
                 setHoveredIdx(idx);
-                acoustics.playChessHover(idx);
+                audioEngine.playHoverTick();
               }}
               className={`border-[0.5px] border-white/[0.035] transition-colors duration-300 ${
                 isActive

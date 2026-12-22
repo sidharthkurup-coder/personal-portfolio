@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { acoustics } from "../utils/acoustics";
+import { audioEngine } from "../audio/SpatialAudioEngine";
 
 /**
  * Viewport-gated 3D-projected wireframe geodesic meridian sphere + tilted crimson
@@ -97,7 +97,7 @@ export default function ManifestoOrbCanvas({ progressRef }) {
 
       idleTime += 0.008;
       const prog = Math.max(0, Math.min(1, progressRef?.current ?? 0));
-      const energy = acoustics.getEnergy();
+      const energy = audioEngine.getEnergy();
 
       // Trigger one-shot shockwave pulse at Manifesto climax
       if (prog >= 0.64 && climaxArmed) {
