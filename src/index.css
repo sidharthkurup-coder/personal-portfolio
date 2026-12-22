@@ -280,6 +280,29 @@
   animation: manifesto-shockwave-kf 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+.manifesto-shockwave-outer {
+  animation: manifesto-shockwave-kf 1.75s cubic-bezier(0.16, 1, 0.3, 1) 0.14s forwards;
+}
+
+/* Museum display glass diagonal light sheen across certificate vitrine */
+@keyframes cert-glass-sweep-kf {
+  0%, 72% {
+    transform: translateX(-160%) rotate(22deg);
+    opacity: 0;
+  }
+  80% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translateX(420%) rotate(22deg);
+    opacity: 0;
+  }
+}
+
+.certificate-glass-sweep {
+  animation: cert-glass-sweep-kf 8.5s cubic-bezier(0.22, 1, 0.36, 1) 1.2s infinite;
+}
+
 /* Subtle travelling specular glint along the Hero crimson hairline */
 @keyframes hero-glint {
   0%, 62% {
@@ -517,6 +540,8 @@
   .hero-text-shimmer,
   .copy-spark,
   .manifesto-shockwave,
+  .manifesto-shockwave-outer,
+  .certificate-glass-sweep,
   .schematic-wave-shift,
   .schematic-pulse-line,
   .radar-sector-sweep,

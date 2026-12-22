@@ -51,11 +51,15 @@ export const profile = {
       watermark: "YIP 6.0",
       badge: "STATE-LEVEL WINNER",
       category: "INNOVATION & IDEATION",
-      issuer: "Young Innovators Programme",
-      year: "YIP 6.0",
+      issuer: "K-DISC & Samagra Shiksha Kerala",
+      programme: "YIP-Shasthrapadham 6.0",
+      ideaId: "33183",
+      date: "APRIL 2025",
+      year: "YIP 6.0 · APRIL 2025",
       title: "Young Innovators Programme (YIP 6.0)",
+      image: "/certificates/yip-6-certificate.png",
       description:
-        "Recognised at the state level for original idea development, creative problem-solving, and technology-driven solutions—anchoring a commitment to turning bold concepts into practical reality.",
+        "Recognised as a State-Level Winner of YIP-Shasthrapadham 6.0 by the Kerala Development and Innovation Strategic Council (K-DISC) and Samagra Shiksha Kerala for original idea development and technology-driven problem-solving.",
     },
     /**
      * HOW TO ADD CREDENTIALS TO THE ARCHIVE:

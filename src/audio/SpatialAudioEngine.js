@@ -69,6 +69,8 @@ class SpatialAudioEngine {
       { type: "sine", freq: 55.0, gain: 0.42 },
       { type: "sine", freq: 82.41, gain: 0.24 },
       { type: "triangle", freq: 110.2, gain: 0.16 },
+      { type: "sine", freq: 164.81, gain: 0.055 },
+      { type: "sine", freq: 220.4, gain: 0.032 },
     ];
     for (const spec of oscSpecs) {
       const osc = ctx.createOscillator();
@@ -81,6 +83,17 @@ class SpatialAudioEngine {
       osc.start();
       this.sources.push(osc);
     }
+
+    // Subtle 0.18 Hz organic breathing LFO modulating drone filter warmth
+    const lfo = ctx.createOscillator();
+    const lfoDepth = ctx.createGain();
+    lfo.type = "sine";
+    lfo.frequency.setValueAtTime(0.18, ctx.currentTime);
+    lfoDepth.gain.setValueAtTime(28, ctx.currentTime);
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(droneFilter.frequency);
+    lfo.start();
+    this.sources.push(lfo);
 
     // 2. 4-second procedural Paul Kellet pink-noise atmospheric wind bed
     const length = Math.max(1, Math.floor(ctx.sampleRate * 4));

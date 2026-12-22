@@ -7,13 +7,17 @@ import {
   ArrowUpRight,
   Award,
   Mail,
+  Maximize2,
   ShieldCheck,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { profile } from "./data/profile";
 import { audioEngine } from "./audio/SpatialAudioEngine";
 import ObsidianFogFallback from "./scene/ObsidianFogFallback";
 import TacticalCursor from "./components/TacticalCursor";
+import CertificateVitrine from "./components/CertificateVitrine";
 import ManifestoOrbCanvas from "./components/ManifestoOrbCanvas";
 import SwarmCanvas from "./components/SwarmCanvas";
 import {
@@ -32,6 +36,16 @@ import {
 } from "./components/CinemaPrimitives";
 
 const AtmosphericStage = lazy(() => import("./scene/AtmosphericStage"));
+
+const CHAPTER_HUD_LABELS = [
+  "IDENTITY",
+  "MANIFESTO",
+  "ACADEMIC",
+  "HONOURS",
+  "DOMAINS",
+  "SYSTEMS",
+  "FINALE",
+];
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -58,11 +72,13 @@ export default function App() {
     pointerX: 0,
     pointerY: 0,
     pointerActive: false,
+    climaxBoost: 0,
   });
 
   const [audioOn, setAudioOn] = useState(false);
   const [copied, setCopied] = useState(false);
   const [lightboxItem, setLightboxItem] = useState(null);
+  const [lightboxZoomed, setLightboxZoomed] = useState(false);
   const [activeDomainIndex, setActiveDomainIndex] = useState(0);
   const [activeChapter, setActiveChapter] = useState(0);
   const [activeBioIdx, setActiveBioIdx] = useState(0);
@@ -78,6 +94,17 @@ export default function App() {
   const activeDomainObj =
     profile.domains.categories[activeDomainIndex] ||
     profile.domains.categories[0];
+
+  const openLightbox = (item) => {
+    setLightboxZoomed(false);
+    setLightboxItem(item);
+  };
+
+  const closeLightbox = () => {
+    audioEngine.playClickSnap();
+    setLightboxZoomed(false);
+    setLightboxItem(null);
+  };
 
   const handleToggleAudio = () => {
     const next = audioEngine.toggle();
@@ -172,6 +199,7 @@ export default function App() {
     const handleKeyDown = (e) => {
       if (e.key === "Escape" && lightboxItem) {
         audioEngine.playClickSnap();
+        setLightboxZoomed(false);
         setLightboxItem(null);
       }
     };
@@ -244,6 +272,7 @@ export default function App() {
       if (!prefersReducedMotion) {
         scrollVelocity *= 0.92;
         scrollRef.current.velocity *= 0.92;
+        scrollRef.current.climaxBoost *= 0.95;
         if (Math.abs(scrollRef.current.velocity) > 0.02) {
           audioEngine.updateScroll(
             scrollRef.current.progress,
@@ -585,6 +614,7 @@ export default function App() {
               manifestoProgressRef.current = self.progress;
               if (self.progress > 0.64 && !manifestoClimaxFired) {
                 manifestoClimaxFired = true;
+                scrollRef.current.climaxBoost = 1.0;
                 setManifestoShockKey((k) => k + 1);
               } else if (self.progress < 0.46) {
                 manifestoClimaxFired = false;
@@ -635,13 +665,22 @@ export default function App() {
             { scaleX: 1, duration: 0.3, ease: "power2.out" },
             0.04
           )
-          // All words finish razor-sharp BEFORE t=0.60 climax
+          // All words finish razor-sharp with 3D pitch-in BEFORE t=0.60 climax
           .fromTo(
             ".manifesto-word",
-            { color: "#242429", y: 20, scale: 0.95, filter: "blur(2.5px)" },
+            {
+              color: "#242429",
+              y: 26,
+              rotateX: -48,
+              scale: 0.94,
+              filter: "blur(3px)",
+              transformPerspective: 900,
+              transformOrigin: "50% 100%",
+            },
             {
               color: "#F5F5F7",
               y: 0,
+              rotateX: 0,
               scale: 1,
               filter: "blur(0px)",
               stagger: 0.021,
@@ -652,7 +691,7 @@ export default function App() {
           )
           .to(
             ".manifesto-climax-wrap",
-            { scale: 1.045, duration: 0.16, ease: "power2.out" },
+            { scale: 1.055, duration: 0.16, ease: "power2.out" },
             0.6
           )
           .fromTo(
@@ -733,17 +772,19 @@ export default function App() {
         ".edu-card",
         {
           clipPath: "inset(0 0 100% 0)",
-          y: 52,
-          rotateY: -8,
+          y: 64,
+          rotateX: 12,
+          rotateY: -10,
           opacity: 0,
           transformPerspective: 1100,
         },
         {
           clipPath: "inset(0 0 0% 0)",
           y: 0,
+          rotateX: 0,
           rotateY: 0,
           opacity: 1,
-          duration: 1.15,
+          duration: 1.2,
           ease: "expo.out",
           scrollTrigger: {
             trigger: ".edu-card",
@@ -839,13 +880,13 @@ export default function App() {
       });
 
       // ================================================================
-      // CHAPTER 04 — HONOURS VAULT & VOLUMETRIC SPOTLIGHT SHOWCASE
+      // CHAPTER 04 — HONOURS VAULT & 3D CERTIFICATE VITRINE SHOWCASE
       // ================================================================
       const flagshipTl = gsap.timeline({
         scrollTrigger: {
           trigger: ".vault-stage",
           start: "top 88%",
-          end: "top 26%",
+          end: "top 24%",
           scrub: 0.9,
         },
       });
@@ -889,6 +930,26 @@ export default function App() {
             ease: "none",
           },
           0
+        )
+        .fromTo(
+          ".certificate-vitrine-wrap",
+          {
+            rotateY: 14,
+            rotateX: 8,
+            y: 44,
+            scale: 0.9,
+            opacity: 0.25,
+            transformPerspective: 1200,
+          },
+          {
+            rotateY: 0,
+            rotateX: 0,
+            y: 0,
+            scale: 1,
+            opacity: 1,
+            ease: "none",
+          },
+          0.16
         )
         .fromTo(
           ".flagship-laser",
@@ -940,7 +1001,7 @@ export default function App() {
       }
 
       // ================================================================
-      // CHAPTER 05 — DOMAINS 3D CURVED RUNWAY & MOBILE STICKY DECK
+      // CHAPTER 05 — DOMAINS 3D CYLINDRICAL RUNWAY & MOBILE STICKY DECK
       // ================================================================
       mm.add("(min-width: 1024px)", () => {
         const track = domainsTrackRef.current;
@@ -975,17 +1036,19 @@ export default function App() {
             const cardCenter = rect.left + rect.width * 0.5;
             const norm = Math.max(
               -1.4,
-              Math.min(1.4, (cardCenter - vCenter) / (window.innerWidth * 0.55))
+              Math.min(1.4, (cardCenter - vCenter) / (window.innerWidth * 0.52))
             );
             const absN = Math.abs(norm);
-            const ry = -norm * 14;
-            const sc = 1.035 - Math.min(absN * 0.105, 0.13);
-            const op = 1.0 - Math.min(absN * 0.36, 0.45);
+            const ry = -norm * 18;
+            const tz = -absN * 72;
+            const sc = 1.045 - Math.min(absN * 0.11, 0.14);
+            const op = 1.0 - Math.min(absN * 0.34, 0.44);
             gsap.set(card, {
               rotateY: ry,
+              z: tz,
               scale: sc,
               opacity: op,
-              transformPerspective: 1200,
+              transformPerspective: 1100,
             });
           });
         };
@@ -1115,17 +1178,22 @@ export default function App() {
         tl.fromTo(
           card,
           {
-            x: i % 2 === 0 ? -42 : 42,
-            y: 44,
+            x: i % 2 === 0 ? -48 : 48,
+            y: 52,
+            rotateX: 10,
+            rotateY: i % 2 === 0 ? -12 : 12,
             clipPath: "inset(0 0 22% 0)",
             opacity: 0,
+            transformPerspective: 1100,
           },
           {
             x: 0,
             y: 0,
+            rotateX: 0,
+            rotateY: 0,
             clipPath: "inset(0 0 0% 0)",
             opacity: 1,
-            duration: 0.95,
+            duration: 1.05,
             ease: "expo.out",
           },
           0
@@ -1312,14 +1380,42 @@ export default function App() {
         )
         .fromTo(
           ".finale-line-left",
-          { xPercent: -12, yPercent: 105, opacity: 0, letterSpacing: "0.02em" },
-          { xPercent: 0, yPercent: 0, opacity: 1, letterSpacing: "-0.035em", ease: "none" },
+          {
+            xPercent: -12,
+            yPercent: 105,
+            rotateX: 28,
+            opacity: 0,
+            letterSpacing: "0.02em",
+            transformPerspective: 1000,
+          },
+          {
+            xPercent: 0,
+            yPercent: 0,
+            rotateX: 0,
+            opacity: 1,
+            letterSpacing: "-0.035em",
+            ease: "none",
+          },
           0
         )
         .fromTo(
           ".finale-line-right",
-          { xPercent: 12, yPercent: 105, opacity: 0, letterSpacing: "0.02em" },
-          { xPercent: 0, yPercent: 0, opacity: 1, letterSpacing: "-0.035em", ease: "none" },
+          {
+            xPercent: 12,
+            yPercent: 105,
+            rotateX: 28,
+            opacity: 0,
+            letterSpacing: "0.02em",
+            transformPerspective: 1000,
+          },
+          {
+            xPercent: 0,
+            yPercent: 0,
+            rotateX: 0,
+            opacity: 1,
+            letterSpacing: "-0.035em",
+            ease: "none",
+          },
           0.1
         )
         .fromTo(
@@ -1460,6 +1556,22 @@ export default function App() {
         activeChapter={activeChapter}
         onSelectChapter={handleJumpToChapter}
       />
+
+      {/* Subtle Bottom-Right Live Chapter Telemetry HUD (sm+ only) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed right-6 bottom-6 z-30 hidden items-center gap-2.5 rounded-full border border-white/10 bg-black/65 px-3.5 py-1.5 font-mono-tech text-[9.5px] tracking-[0.24em] text-[#94a3b8] backdrop-blur-md sm:inline-flex"
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-[#DC2626] shadow-[0_0_8px_rgba(220,38,38,0.9)]" />
+        <span className="text-[#F5F5F7]">
+          0{activeChapter + 1}
+          <span className="text-[#86868B]"> / 07</span>
+        </span>
+        <span className="text-white/20">·</span>
+        <span className="text-[#F5F5F7]/85">
+          {CHAPTER_HUD_LABELS[activeChapter] || "IDENTITY"}
+        </span>
+      </div>
 
       {/* Minimalist Fixed HUD Header */}
       <header
@@ -1641,18 +1753,25 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="1"
-          className="chapter-manifesto relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-black/35 px-6 py-24 sm:px-10 lg:px-14"
+          className="chapter-manifesto relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#07090d]/28 px-6 py-24 sm:px-10 lg:px-14"
         >
           {/* 3D Geodesic Meridian Sphere synced to Manifesto scroll progress */}
           <ManifestoOrbCanvas progressRef={manifestoProgressRef} />
 
-          {/* One-shot Radial Crimson Shockwave at Manifesto Climax */}
+          {/* Dual Concentric Radial Crimson + Cool-Slate Shockwaves at Manifesto Climax */}
           {manifestoShockKey > 0 && (
-            <div
-              key={manifestoShockKey}
-              aria-hidden="true"
-              className="manifesto-shockwave pointer-events-none absolute h-[280px] w-[280px] rounded-full border border-[#DC2626]/75 shadow-[0_0_40px_rgba(220,38,38,0.35)] sm:h-[420px] sm:w-[420px]"
-            />
+            <>
+              <div
+                key={`shock-a-${manifestoShockKey}`}
+                aria-hidden="true"
+                className="manifesto-shockwave pointer-events-none absolute h-[280px] w-[280px] rounded-full border border-[#DC2626]/80 shadow-[0_0_44px_rgba(220,38,38,0.42)] sm:h-[420px] sm:w-[420px]"
+              />
+              <div
+                key={`shock-b-${manifestoShockKey}`}
+                aria-hidden="true"
+                className="manifesto-shockwave-outer pointer-events-none absolute h-[320px] w-[320px] rounded-full border border-[#94a3b8]/40 sm:h-[480px] sm:w-[480px]"
+              />
+            </>
           )}
 
           {/* 3 Concentric Counter-Rotating Precision Aperture Rings */}
@@ -1748,7 +1867,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="2"
-          className="relative overflow-x-clip bg-black/50 px-6 pt-32 pb-20 sm:px-10 lg:px-14 lg:pt-40"
+          className="relative overflow-x-clip bg-[#07090d]/38 px-6 pt-32 pb-20 sm:px-10 lg:px-14 lg:pt-40"
         >
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
@@ -1934,11 +2053,11 @@ export default function App() {
         </section>
 
         {/* ================================================================
-            CHAPTER 04 — HONOURS VAULT & VOLUMETRIC SPOTLIGHT SHOWCASE
+            CHAPTER 04 — HONOURS VAULT & 3D CERTIFICATE VITRINE SHOWCASE
             ================================================================ */}
         <section
           data-chapter="3"
-          className="relative overflow-x-clip bg-black/40 px-6 py-32 sm:px-10 lg:px-14 lg:py-40"
+          className="relative overflow-x-clip bg-[#07090d]/32 px-6 py-32 sm:px-10 lg:px-14 lg:py-40"
         >
           {/* Twin volumetric diagonal museum spotlight cones swaying softly */}
           <div
@@ -1962,7 +2081,7 @@ export default function App() {
               {profile.honours.eyebrow}
             </p>
 
-            {/* Vault Shutter Stage — Single Merged Flagship YIP 6.0 Showcase */}
+            {/* Vault Shutter Stage — Single Merged Flagship YIP 6.0 Certificate Showcase */}
             <div className="vault-stage relative mt-14 overflow-hidden rounded-2xl">
               <div
                 aria-hidden="true"
@@ -1977,13 +2096,13 @@ export default function App() {
                 className="vault-seam pointer-events-none absolute inset-y-0 left-1/2 z-30 w-[1.5px] -translate-x-1/2 origin-center bg-[#DC2626] shadow-[0_0_24px_rgba(220,38,38,0.9)]"
               />
 
-              {/* Flagship Distinction Monolith with Orbiting Perimeter Beam & Merged Orbital Seal */}
+              {/* Flagship Distinction Monolith with Orbiting Perimeter Beam & Official Certificate Vitrine */}
               <div
                 ref={flagshipCardRef}
                 onMouseMove={handleFlagshipMove}
                 onMouseLeave={handleFlagshipLeave}
                 style={{ "--vx": "50%", "--vy": "50%" }}
-                className="flagship-card group relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0A0A0A] p-8 will-change-transform sm:p-14 lg:p-16"
+                className="flagship-card group relative overflow-hidden rounded-2xl border border-white/[0.11] bg-[#0A0B0F]/92 p-7 backdrop-blur-md will-change-transform sm:p-11 lg:p-14"
               >
                 <div
                   aria-hidden="true"
@@ -2005,80 +2124,117 @@ export default function App() {
                 <div
                   ref={watermarkRef}
                   aria-hidden="true"
-                  className="yip-watermark font-display pointer-events-none absolute -right-4 -bottom-10 text-[7rem] font-extrabold leading-none tracking-[-0.04em] text-white/[0.04] will-change-transform select-none sm:text-[11.5rem] lg:text-[16rem]"
+                  className="yip-watermark font-display pointer-events-none absolute -right-4 -bottom-10 text-[7rem] font-extrabold leading-none tracking-[-0.04em] text-white/[0.035] will-change-transform select-none sm:text-[11.5rem] lg:text-[15rem]"
                 >
                   {profile.honours.flagship.watermark}
                 </div>
 
                 <div className="relative z-10 grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-                  <div className="lg:col-span-7 xl:col-span-8">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <div className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.1] bg-[#111111] px-4 py-1.5">
-                        <span className="relative flex h-2 w-2 items-center justify-center">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#DC2626] opacity-75" />
-                          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
-                        </span>
-                        <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#F5F5F7]">
-                          {profile.honours.flagship.badge}
+                  {/* Left Editorial Dossier + Integrated Holographic Verification Seal */}
+                  <div className="flex flex-col justify-between lg:col-span-5">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.12] bg-[#11131A] px-4 py-1.5">
+                          <span className="relative flex h-2 w-2 items-center justify-center">
+                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#DC2626] opacity-75" />
+                            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
+                          </span>
+                          <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#F5F5F7]">
+                            {profile.honours.flagship.badge}
+                          </span>
+                        </div>
+                        <span className="font-mono-tech text-[10px] tracking-[0.22em] text-[#94a3b8]">
+                          {profile.honours.flagship.date}
                         </span>
                       </div>
-                      <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#86868B]">
-                        {profile.honours.flagship.category}
-                      </span>
+
+                      <h2 className="font-display mt-7 text-3xl font-bold leading-[1.06] tracking-[-0.025em] text-[#F5F5F7] sm:text-4xl xl:text-[2.85rem]">
+                        {profile.honours.flagship.title}
+                      </h2>
+
+                      <p className="mt-5 text-sm leading-relaxed text-[#9A9AA4] sm:text-base">
+                        {profile.honours.flagship.description}
+                      </p>
+
+                      {/* Official Credential Telemetry Plate */}
+                      <div className="mt-7 grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                        <div className="rounded-lg border border-white/[0.07] bg-black/45 px-3.5 py-3">
+                          <p className="font-mono-tech text-[9px] tracking-[0.22em] text-[#86868B] uppercase">
+                            ISSUING COUNCIL
+                          </p>
+                          <p className="mt-1.5 text-xs font-medium text-[#F5F5F7]">
+                            {profile.honours.flagship.issuer}
+                          </p>
+                        </div>
+                        <div className="rounded-lg border border-white/[0.07] bg-black/45 px-3.5 py-3">
+                          <p className="font-mono-tech text-[9px] tracking-[0.22em] text-[#86868B] uppercase">
+                            PROGRAMME · IDEA ID
+                          </p>
+                          <p className="mt-1.5 font-mono-tech text-xs text-[#F5F5F7]">
+                            {profile.honours.flagship.programme}{" "}
+                            <span className="text-[#DC2626]">
+                              #{profile.honours.flagship.ideaId}
+                            </span>
+                          </p>
+                        </div>
+                      </div>
                     </div>
 
-                    <h2 className="font-display mt-8 text-3xl font-bold tracking-[-0.025em] text-[#F5F5F7] sm:text-5xl lg:text-[3.4rem]">
-                      {profile.honours.flagship.title}
-                    </h2>
+                    {/* Integrated Compact 4-Ring Holographic Archival Seal + Fullscreen Trigger */}
+                    <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-6">
+                      <div className="flex items-center gap-3.5">
+                        <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
+                          <span
+                            aria-hidden="true"
+                            className="shuttle-impact-ring absolute inset-1.5 rounded-full border border-[#DC2626]/35"
+                          />
+                          <svg viewBox="0 0 100 100" className="animate-slow-orbit absolute inset-0 h-full w-full" aria-hidden="true">
+                            <circle cx="50" cy="50" r="47" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1.2" strokeDasharray="4 6" />
+                          </svg>
+                          <svg viewBox="0 0 100 100" className="animate-slow-orbit-reverse absolute inset-1 h-[calc(100%-8px)] w-[calc(100%-8px)]" aria-hidden="true">
+                            <circle cx="50" cy="50" r="43" fill="none" stroke="rgba(220,38,38,0.52)" strokeWidth="1.3" strokeDasharray="20 26" />
+                          </svg>
+                          <svg viewBox="0 0 100 100" className="animate-slow-orbit-fast absolute inset-2 h-[calc(100%-16px)] w-[calc(100%-16px)]" aria-hidden="true">
+                            <circle cx="50" cy="8" r="3.4" fill="#DC2626" />
+                            <circle cx="50" cy="92" r="2.4" fill="#F5F5F7" />
+                          </svg>
+                          <div className="flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.16] bg-[#090B10]">
+                            <Award className="h-3.5 w-3.5 text-[#F5F5F7]/90" />
+                          </div>
+                        </div>
+                        <div>
+                          <p className="font-mono-tech text-[9.5px] tracking-[0.24em] text-[#F5F5F7]">
+                            ARCHIVAL SEAL · VERIFIED
+                          </p>
+                          <p className="mt-0.5 font-mono-tech text-[9px] tracking-[0.18em] text-[#86868B]">
+                            {profile.honours.flagship.category}
+                          </p>
+                        </div>
+                      </div>
 
-                    <p className="mt-6 max-w-2xl text-base leading-relaxed text-[#86868B] sm:text-lg lg:text-xl">
-                      {profile.honours.flagship.description}
-                    </p>
-
-                    <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-5">
-                      <span className="font-mono-tech text-[10px] tracking-[0.2em] text-[#86868B]">
-                        {profile.honours.flagship.issuer}
-                      </span>
-                      <span className="font-mono-tech text-[10px] tracking-[0.24em] text-[#DC2626]">
-                        {profile.honours.flagship.year}
-                      </span>
+                      <button
+                        type="button"
+                        data-cursor="INSPECT"
+                        onClick={() => {
+                          audioEngine.playClickSnap();
+                          openLightbox(profile.honours.flagship);
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.14] bg-[#11131A] px-4 py-2 font-mono-tech text-[10px] tracking-[0.2em] text-[#F5F5F7] transition-all duration-300 hover:border-[#DC2626]/65 hover:bg-[#170b0d] hover:text-white"
+                      >
+                        <span>VIEW FULL</span>
+                        <Maximize2 className="h-3 w-3 text-[#DC2626]" />
+                      </button>
                     </div>
                   </div>
 
-                  {/* Merged 4-Ring Holographic Archival Astrolabe Medallion */}
-                  <div className="lg:col-span-5 xl:col-span-4">
-                    <div className="relative flex aspect-[16/11] w-full items-center justify-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#0E0E10]/90 lg:aspect-square">
-                      <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 h-2.5 w-2.5 border-t border-l border-white/25 transition-colors duration-300 group-hover:border-[#DC2626]/85" />
-                      <span aria-hidden="true" className="pointer-events-none absolute top-2.5 right-2.5 h-2.5 w-2.5 border-t border-r border-white/25 transition-colors duration-300 group-hover:border-[#DC2626]/85" />
-                      <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-2.5 h-2.5 w-2.5 border-b border-l border-white/25 transition-colors duration-300 group-hover:border-[#DC2626]/85" />
-                      <span aria-hidden="true" className="pointer-events-none absolute right-2.5 bottom-2.5 h-2.5 w-2.5 border-r border-b border-white/25 transition-colors duration-300 group-hover:border-[#DC2626]/85" />
-
-                      <div className="relative flex flex-col items-center justify-center gap-4 px-6 text-center">
-                        <div className="relative flex h-36 w-36 items-center justify-center transition-transform duration-700 group-hover:scale-105 sm:h-40 sm:w-40">
-                          <span
-                            aria-hidden="true"
-                            className="shuttle-impact-ring absolute inset-3 rounded-full border border-[#DC2626]/35"
-                          />
-                          <svg viewBox="0 0 100 100" className="animate-slow-orbit absolute inset-0 h-full w-full" aria-hidden="true">
-                            <circle cx="50" cy="50" r="48" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="0.7" strokeDasharray="3 5" />
-                          </svg>
-                          <svg viewBox="0 0 100 100" className="animate-slow-orbit-reverse absolute inset-2 h-[calc(100%-16px)] w-[calc(100%-16px)]" aria-hidden="true">
-                            <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(220,38,38,0.42)" strokeWidth="0.85" strokeDasharray="18 24" />
-                          </svg>
-                          <svg viewBox="0 0 100 100" className="animate-slow-orbit-fast absolute inset-4 h-[calc(100%-32px)] w-[calc(100%-32px)]" aria-hidden="true">
-                            <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(245,245,247,0.2)" strokeWidth="0.65" />
-                            <circle cx="50" cy="8" r="2.6" fill="#DC2626" />
-                            <circle cx="50" cy="92" r="1.8" fill="#F5F5F7" />
-                          </svg>
-                          <div className="flex h-14 w-14 items-center justify-center rounded-full border border-white/[0.15] bg-[#0A0A0A] shadow-[0_0_24px_rgba(220,38,38,0.2)]">
-                            <Award className="h-6 w-6 text-[#F5F5F7]/90" />
-                          </div>
-                        </div>
-                        <span className="font-mono-tech text-[10px] tracking-[0.26em] text-[#86868B]">
-                          ARCHIVAL SEAL · VERIFIED
-                        </span>
-                      </div>
-                    </div>
+                  {/* Right Museum-Grade 3D Interactive Certificate Vitrine */}
+                  <div className="lg:col-span-7">
+                    <CertificateVitrine
+                      image={profile.honours.flagship.image}
+                      title={`${profile.honours.flagship.title} — State-Level Winner Certificate`}
+                      metaLabel={`OFFICIAL CERTIFICATE · IDEA ID ${profile.honours.flagship.ideaId} · ${profile.honours.flagship.date}`}
+                      onInspect={() => openLightbox(profile.honours.flagship)}
+                    />
                   </div>
                 </div>
               </div>
@@ -2109,7 +2265,7 @@ export default function App() {
                         onClick={() => {
                           if (hasImage) {
                             audioEngine.playClickSnap();
-                            setLightboxItem(item);
+                            openLightbox(item);
                           }
                         }}
                         role={hasImage ? "button" : undefined}
@@ -2118,7 +2274,7 @@ export default function App() {
                           if (hasImage && (e.key === "Enter" || e.key === " ")) {
                             e.preventDefault();
                             audioEngine.playClickSnap();
-                            setLightboxItem(item);
+                            openLightbox(item);
                           }
                         }}
                         className={`flex h-full flex-col justify-between gap-8 ${
@@ -2187,7 +2343,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="4"
-          className="chapter-domains relative overflow-x-clip bg-black/45 py-24 lg:flex lg:min-h-screen lg:flex-col lg:justify-center lg:pt-24 lg:pb-10"
+          className="chapter-domains relative overflow-x-clip bg-[#07090d]/36 py-24 lg:flex lg:min-h-screen lg:flex-col lg:justify-center lg:pt-24 lg:pb-10"
         >
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
@@ -2333,7 +2489,7 @@ export default function App() {
         {/* ================================================================
             CHAPTER 06 — AUTONOMOUS COMMAND & VENTURE CURTAIN ROWS
             ================================================================ */}
-        <section data-chapter="5" className="relative overflow-x-clip bg-black/50">
+        <section data-chapter="5" className="relative overflow-x-clip bg-[#07090d]/38">
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
           {/* Part A — Autonomous & Defence Systems */}
@@ -2476,7 +2632,7 @@ export default function App() {
             ================================================================ */}
         <section
           data-chapter="6"
-          className="relative overflow-x-clip bg-black/40 px-6 pt-32 pb-16 sm:px-10 lg:px-14 lg:pt-40"
+          className="relative overflow-x-clip bg-[#07090d]/34 px-6 pt-32 pb-16 sm:px-10 lg:px-14 lg:pt-40"
         >
           <div className="chapter-rule absolute top-0 right-0 left-0 h-[1px] origin-left bg-white/[0.08]" />
 
@@ -2685,43 +2841,94 @@ export default function App() {
           role="dialog"
           aria-modal="true"
           aria-label={lightboxItem.title}
-          onClick={() => {
-            audioEngine.playClickSnap();
-            setLightboxItem(null);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-6 backdrop-blur-md"
+          data-lenis-prevent
+          onClick={closeLightbox}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 p-4 backdrop-blur-md sm:p-6"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0A0A0A] p-4 sm:p-6"
+            className="relative max-h-[92vh] w-full max-w-6xl overflow-hidden rounded-2xl border border-white/[0.14] bg-[#090B10]/96 p-4 shadow-[0_32px_100px_rgba(0,0,0,0.92)] sm:p-6"
           >
-            <div className="mb-4 flex items-center justify-between gap-4">
+            {/* Surgical-crimson top accent bar */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 right-0 left-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#DC2626] to-transparent"
+            />
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="font-mono-tech text-[10px] tracking-[0.22em] text-[#86868B]">
-                  {lightboxItem.category} · {lightboxItem.year}
+                <p className="font-mono-tech text-[10px] tracking-[0.22em] text-[#86868B] uppercase">
+                  {lightboxItem.programme || lightboxItem.category} ·{" "}
+                  {lightboxItem.date || lightboxItem.year}
+                  {lightboxItem.ideaId ? ` · IDEA ID #${lightboxItem.ideaId}` : ""}
                 </p>
-                <h3 className="font-display mt-1 text-lg font-semibold text-[#F5F5F7]">
+                <h3 className="font-display mt-1 text-lg font-semibold text-[#F5F5F7] sm:text-xl">
                   {lightboxItem.title}
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  audioEngine.playClickSnap();
-                  setLightboxItem(null);
-                }}
-                aria-label="Close credential preview"
-                className="cursor-pointer rounded-full border border-white/[0.12] bg-[#111111] p-2 text-[#86868B] transition-colors hover:text-[#F5F5F7]"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  aria-pressed={lightboxZoomed}
+                  aria-label={
+                    lightboxZoomed
+                      ? "Fit certificate to view"
+                      : "Zoom certificate to 160 percent"
+                  }
+                  data-cursor={lightboxZoomed ? "FIT" : "ZOOM"}
+                  onClick={() => {
+                    audioEngine.playClickSnap();
+                    setLightboxZoomed((prev) => !prev);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.14] bg-[#11131A] px-3.5 py-2 font-mono-tech text-[10px] tracking-[0.2em] text-[#F5F5F7] transition-colors hover:border-[#DC2626]/65 hover:text-white"
+                >
+                  {lightboxZoomed ? (
+                    <>
+                      <ZoomOut className="h-3.5 w-3.5 text-[#DC2626]" />
+                      <span>FIT</span>
+                    </>
+                  ) : (
+                    <>
+                      <ZoomIn className="h-3.5 w-3.5 text-[#DC2626]" />
+                      <span>ZOOM</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  data-cursor="CLOSE"
+                  onClick={closeLightbox}
+                  aria-label="Close credential preview"
+                  className="cursor-pointer rounded-full border border-white/[0.12] bg-[#111111] p-2 text-[#86868B] transition-colors hover:border-[#DC2626]/60 hover:text-[#F5F5F7]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-            <div className="flex max-h-[72vh] items-center justify-center overflow-hidden rounded-lg bg-black">
-              <img
-                src={lightboxItem.image}
-                alt={lightboxItem.title}
-                className="max-h-[72vh] w-auto object-contain"
-              />
+            <div
+              data-lenis-prevent
+              className="max-h-[75vh] overflow-auto rounded-xl border border-white/[0.1] bg-[#050608] p-2 sm:p-4"
+            >
+              <div
+                className={
+                  lightboxZoomed
+                    ? "w-[155%] max-w-none rounded-lg bg-white p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.8)] sm:w-[145%]"
+                    : "mx-auto flex w-fit items-center justify-center rounded-lg bg-white p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.8)]"
+                }
+              >
+                <img
+                  src={lightboxItem.image}
+                  alt={lightboxItem.title}
+                  onClick={() => {
+                    audioEngine.playClickSnap();
+                    setLightboxZoomed((prev) => !prev);
+                  }}
+                  className={
+                    lightboxZoomed
+                      ? "h-auto w-full cursor-zoom-out object-contain select-none"
+                      : "max-h-[68vh] w-auto cursor-zoom-in object-contain select-none"
+                  }
+                />
+              </div>
             </div>
           </div>
         </div>
