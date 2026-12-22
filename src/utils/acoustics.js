@@ -54,6 +54,8 @@ class AcousticsEngine {
   constructor() {
     this.ctx = null;
     this.master = null;
+    this.analyser = null;
+    this.freqData = null;
     this.masterTilt = null;
     this.compressor = null;
     this.ambientBus = null;
@@ -85,6 +87,9 @@ class AcousticsEngine {
     this.lastRadarLockTime = 0;
     this.lastChessHoverTime = 0;
     this.lastFinaleResolveTime = 0;
+    this.lastLensSweepTime = 0;
+    this.lastSparkBurstTime = 0;
+    this.lastRewindTime = 0;
 
     // Buffers
     this.impulseNoise = null;
@@ -148,9 +153,15 @@ class AcousticsEngine {
       this.master = ctx.createGain();
       this.master.gain.setValueAtTime(0.0001, ctx.currentTime);
 
+      this.analyser = ctx.createAnalyser();
+      this.analyser.fftSize = 256;
+      this.analyser.smoothingTimeConstant = 0.85;
+      this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+
       this.compressor.connect(this.masterTilt);
       this.masterTilt.connect(this.master);
-      this.master.connect(ctx.destination);
+      this.master.connect(this.analyser);
+      this.analyser.connect(ctx.destination);
 
       // Ambient bus: HPF (55Hz) -> LPF (460Hz base, modulated) -> Compressor
       this.ambientBus = ctx.createGain();
@@ -1249,6 +1260,155 @@ class AcousticsEngine {
     });
   }
 
+  getEnergy() {
+    if (!this.enabled || !this.analyser || !this.freqData || !this.ctx) return 0;
+    if (this.ctx.state !== "running") return 0;
+    if (typeof document !== "undefined" && document.hidden) return 0;
+    this.analyser.getByteFrequencyData(this.freqData);
+    // Focus on warm musical low-mid band for silky visual breathing
+    let sum = 0;
+    const bins = 40;
+    for (let i = 0; i < bins; i++) {
+      sum += this.freqData[i];
+    }
+    return Math.min(1, sum / (bins * 180));
+  }
+
+  playLensSweep(pan = 0) {
+    if (!this.enabled) return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastLensSweepTime < 1400) return;
+    this.lastLensSweepTime = nowMs;
+
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    if (this.pinkNoise) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.pinkNoise;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(220, now);
+      bp.frequency.exponentialRampToValueAtTime(1650, now + 0.34);
+      bp.frequency.exponentialRampToValueAtTime(280, now + 0.88);
+      bp.Q.setValueAtTime(1.4, now);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.88);
+
+      src.connect(bp);
+      bp.connect(gain);
+      this._connectSpatial(ctx, gain, { pan, sfxSend: 0.72, reverbSend: 0.56, delaySend: 0.28 });
+      src.start(now);
+      src.stop(now + 0.9);
+    }
+
+    // Gentle D3/A3 anamorphic harmonic swell
+    [146.83, 220.0].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(360, now);
+      filter.frequency.exponentialRampToValueAtTime(1180, now + 0.32);
+      filter.frequency.exponentialRampToValueAtTime(380, now + 0.95);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(i === 0 ? 0.08 : 0.05, now + 0.2);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.98);
+      osc.connect(filter);
+      filter.connect(gain);
+      this._connectSpatial(ctx, gain, {
+        pan: i === 0 ? -0.18 + pan * 0.4 : 0.18 + pan * 0.4,
+        sfxSend: 0.5,
+        reverbSend: 0.62,
+      });
+      osc.start(now);
+      osc.stop(now + 1.02);
+    });
+  }
+
+  playSparkBurst() {
+    if (!this.enabled) return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastSparkBurstTime < 180) return;
+    this.lastSparkBurstTime = nowMs;
+
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Delicate 4-note crystalline micro-arpeggio (A4 -> B4 -> D5 -> F#5)
+    const notes = [440.0, 493.88, 587.33, 739.99];
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.042;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(2800, start);
+      filter.frequency.exponentialRampToValueAtTime(900, start + 0.42);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.045, start + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.44);
+      osc.connect(filter);
+      filter.connect(gain);
+      this._connectSpatial(ctx, gain, {
+        pan: (idx - 1.5) * 0.22,
+        sfxSend: 0.58,
+        reverbSend: 0.55,
+        delaySend: 0.42,
+      });
+      osc.start(start);
+      osc.stop(start + 0.46);
+    });
+  }
+
+  playRewind() {
+    if (!this.enabled) return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastRewindTime < 900) return;
+    this.lastRewindTime = nowMs;
+
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Smooth ascending velvet cinema harp sweep (D3 -> A3 -> D4 -> F#4 -> A4 -> D5)
+    const arp = [146.83, 220.0, 293.66, 369.99, 440.0, 587.33];
+    arp.forEach((freq, idx) => {
+      const start = now + idx * 0.068;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(2200, start);
+      filter.frequency.exponentialRampToValueAtTime(620, start + 0.85);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.056 - idx * 0.004, start + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.9);
+      osc.connect(filter);
+      filter.connect(gain);
+      this._connectSpatial(ctx, gain, {
+        pan: ((idx / (arp.length - 1)) - 0.5) * 0.72,
+        sfxSend: 0.55,
+        reverbSend: 0.68,
+        delaySend: 0.4,
+      });
+      osc.start(start);
+      osc.stop(start + 0.94);
+    });
+  }
+
   _playCeramicDetent(ctx, time, freq, level, pan = 0, wetSend = 0.16) {
     const body = ctx.createOscillator();
     const bodyGain = ctx.createGain();
@@ -1291,6 +1451,8 @@ class AcousticsEngine {
   destroy() {
     this._stopAmbientScore();
     this.enabled = false;
+    this.analyser = null;
+    this.freqData = null;
     if (typeof document !== "undefined" && this._visibilityBound) {
       document.removeEventListener("visibilitychange", this._onVisibilityChange);
       this._visibilityBound = false;

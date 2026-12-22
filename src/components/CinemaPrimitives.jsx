@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import { Check, Copy } from "lucide-react";
 import { acoustics } from "../utils/acoustics";
 
 const SCRAMBLE_GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/·";
 const CHESS_FILES = ["A", "B", "C", "D", "E", "F", "G", "H"];
+// Grandmaster knight/center showcase path when card is idle
+const CHESS_DEMO_PATH = [28, 36, 46, 29, 19, 34]; // E5 -> E4 -> G3 -> F5 -> D6 -> C4
+
 const CHAPTER_META = [
   { id: "01", label: "Identity" },
   { id: "02", label: "Manifesto" },
@@ -14,14 +18,18 @@ const CHAPTER_META = [
   { id: "07", label: "Finale" },
 ];
 
+const SPARK_ANGLES = [0, 36, 72, 108, 144, 180, 216, 252, 288, 324];
+
 /**
- * Architectural 3D-tilting spotlight surface with cursor-tracking crimson/white border highlight,
- * internal brushed-metallic specular glare sheen, and subtle stereo-panned hover acoustics.
+ * Architectural 3D-tilting spotlight surface with opaque obsidian fill (prevents sticky
+ * bleed-through), cursor-tracking crimson/silver border highlight, specular glare sheen,
+ * and optional rotating orbit-beam perimeter tracer for flagship cards.
  */
 export function SpotlightCard({
   children,
   className = "",
   tilt = true,
+  orbitBorder = false,
   cursorLabel,
 }) {
   const cardRef = useRef(null);
@@ -76,19 +84,27 @@ export function SpotlightCard({
       onMouseMove={handleMouseMove}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`group relative rounded-xl border border-white/[0.075] bg-[#0A0A0A] will-change-transform transition-colors duration-500 hover:border-white/[0.16] ${className}`}
+      className={`group relative rounded-xl border border-white/[0.08] bg-[#0A0A0A] will-change-transform transition-colors duration-500 hover:border-white/[0.16] ${className}`}
       style={{
         "--mx": "50%",
         "--my": "50%",
       }}
     >
+      {/* Optional rotating metallic + crimson perimeter beam tracer */}
+      {orbitBorder && (
+        <div
+          aria-hidden="true"
+          className="orbit-beam-border pointer-events-none absolute -inset-px rounded-xl"
+        />
+      )}
+
       {/* Cursor-tracking radial crimson & silver border highlight */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -inset-px rounded-xl opacity-0 transition-opacity duration-500 group-hover:opacity-100"
         style={{
           background:
-            "radial-gradient(380px circle at var(--mx) var(--my), rgba(220, 38, 38, 0.38), rgba(255, 255, 255, 0.14) 42%, transparent 72%)",
+            "radial-gradient(380px circle at var(--mx) var(--my), rgba(220, 38, 38, 0.4), rgba(255, 255, 255, 0.14) 42%, transparent 72%)",
           mask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
           maskComposite: "exclude",
           WebkitMask:
@@ -222,7 +238,10 @@ export function ScrambleText({
           if (ch === " " || ch === "·" || ch === "-" || i < revealCount) {
             next += ch;
           } else {
-            next += SCRAMBLE_GLYPHS[(i * 7 + Math.floor(elapsed / 38)) % SCRAMBLE_GLYPHS.length];
+            next +=
+              SCRAMBLE_GLYPHS[
+                (i * 7 + Math.floor(elapsed / 38)) % SCRAMBLE_GLYPHS.length
+              ];
           }
         }
         setDisplay(next);
@@ -246,7 +265,31 @@ export function ScrambleText({
 }
 
 /**
+ * Ultra-sleek black widescreen anamorphic cinema letterbox bars gliding in during
+ * pinned theatrical stages (Manifesto & Domains).
+ */
+export function CinemaLetterbox({ active }) {
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed top-0 right-0 left-0 z-[35] h-[10px] bg-black transition-transform duration-700 ease-out sm:h-[18px] ${
+          active ? "translate-y-0" : "-translate-y-full"
+        }`}
+      />
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed right-0 bottom-0 left-0 z-[35] h-[10px] bg-black transition-transform duration-700 ease-out sm:h-[18px] ${
+          active ? "translate-y-0" : "translate-y-full"
+        }`}
+      />
+    </>
+  );
+}
+
+/**
  * Minimalist right-edge vertical progress navigation rail (xl+ viewports).
+ * Labels render inside dark frosted glass pills on hover only to eliminate overlap.
  */
 export function ChapterRail({ activeChapter, onSelectChapter }) {
   return (
@@ -288,28 +331,96 @@ export function ChapterRail({ activeChapter, onSelectChapter }) {
 }
 
 /**
- * Interactive 8x8 geometric architectural chess board card with diagonal/knight-move
- * echoes, live algebraic coordinate telemetry, and carved ebony hover acoustics.
+ * Interactive email copy button with 10-particle radial crimson/silver spark burst.
+ */
+export function CopyBurstButton({ copied, onCopy }) {
+  const [burstKey, setBurstKey] = useState(0);
+
+  const handleClick = () => {
+    setBurstKey((k) => k + 1);
+    onCopy();
+    acoustics.playSparkBurst();
+  };
+
+  return (
+    <button
+      type="button"
+      data-cursor="COPY"
+      onClick={handleClick}
+      onMouseEnter={() => acoustics.playHover(-0.25)}
+      aria-label="Copy email address"
+      className="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#111111] px-2.5 py-1 font-mono-tech text-[10px] tracking-[0.14em] text-[#86868B] transition-all duration-300 hover:border-[#DC2626]/45 hover:text-[#F5F5F7]"
+    >
+      {burstKey > 0 && (
+        <span
+          key={burstKey}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-1/2"
+        >
+          {SPARK_ANGLES.map((deg, idx) => (
+            <span
+              key={deg}
+              className={`copy-spark ${
+                idx % 2 === 0 ? "bg-[#DC2626]" : "bg-[#F5F5F7]"
+              }`}
+              style={{
+                "--spark-angle": `${deg}deg`,
+                "--spark-dist": `${22 + (idx % 3) * 8}px`,
+              }}
+            />
+          ))}
+        </span>
+      )}
+
+      {copied ? (
+        <>
+          <Check className="h-3 w-3 text-[#DC2626]" />
+          <span className="text-[#F5F5F7]">COPIED</span>
+        </>
+      ) : (
+        <>
+          <Copy className="h-3 w-3" />
+          <span>COPY</span>
+        </>
+      )}
+    </button>
+  );
+}
+
+/**
+ * Interactive 8x8 geometric architectural chess board card with autonomous grandmaster
+ * preview pulse when idle, instant hover takeover, knight/diagonal echoes, and ebony taps.
  */
 export function ChessMatrixCard({ title, subtitle, description }) {
   const [hoveredIdx, setHoveredIdx] = useState(null);
+  const [demoStep, setDemoStep] = useState(0);
 
-  const hoveredRow = hoveredIdx !== null ? Math.floor(hoveredIdx / 8) : -1;
-  const hoveredCol = hoveredIdx !== null ? hoveredIdx % 8 : -1;
-  const coordLabel =
-    hoveredIdx !== null
-      ? `${CHESS_FILES[hoveredCol]}${8 - hoveredRow} // ACTIVE`
-      : "STRATEGY MATRIX";
+  useEffect(() => {
+    if (hoveredIdx !== null) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const timer = setInterval(() => {
+      setDemoStep((s) => (s + 1) % CHESS_DEMO_PATH.length);
+    }, 1450);
+
+    return () => clearInterval(timer);
+  }, [hoveredIdx]);
+
+  const activeIdx = hoveredIdx !== null ? hoveredIdx : CHESS_DEMO_PATH[demoStep];
+  const activeRow = Math.floor(activeIdx / 8);
+  const activeCol = activeIdx % 8;
+  const isUserHover = hoveredIdx !== null;
+  const coordLabel = isUserHover
+    ? `${CHESS_FILES[activeCol]}${8 - activeRow} // ACTIVE`
+    : `${CHESS_FILES[activeCol]}${8 - activeRow} · STRATEGY`;
 
   const isEcho = (idx) => {
-    if (hoveredIdx === null || idx === hoveredIdx) return null;
+    if (idx === activeIdx) return null;
     const r = Math.floor(idx / 8);
     const c = idx % 8;
-    const dr = Math.abs(r - hoveredRow);
-    const dc = Math.abs(c - hoveredCol);
-    // Knight move echo
+    const dr = Math.abs(r - activeRow);
+    const dc = Math.abs(c - activeCol);
     if ((dr === 2 && dc === 1) || (dr === 1 && dc === 2)) return "knight";
-    // Diagonal bishop echo
     if (dr === dc && dr <= 3) return "diag";
     return null;
   };
@@ -326,7 +437,7 @@ export function ChessMatrixCard({ title, subtitle, description }) {
           const r = Math.floor(idx / 8);
           const c = idx % 8;
           const isDark = (r + c) % 2 === 1;
-          const isActive = idx === hoveredIdx;
+          const isActive = idx === activeIdx;
           const echo = isEcho(idx);
           return (
             <div
@@ -335,13 +446,19 @@ export function ChessMatrixCard({ title, subtitle, description }) {
                 setHoveredIdx(idx);
                 acoustics.playChessHover(idx);
               }}
-              className={`border-[0.5px] border-white/[0.035] transition-colors duration-200 ${
+              className={`border-[0.5px] border-white/[0.035] transition-colors duration-300 ${
                 isActive
-                  ? "bg-white/[0.13]"
+                  ? isUserHover
+                    ? "bg-white/[0.15] shadow-[inset_0_0_0_1px_rgba(220,38,38,0.55)]"
+                    : "bg-white/[0.065] shadow-[inset_0_0_0_1px_rgba(220,38,38,0.3)]"
                   : echo === "knight"
-                  ? "bg-[#DC2626]/[0.11]"
+                  ? isUserHover
+                    ? "bg-[#DC2626]/[0.12]"
+                    : "bg-[#DC2626]/[0.055]"
                   : echo === "diag"
-                  ? "bg-white/[0.048]"
+                  ? isUserHover
+                    ? "bg-white/[0.05]"
+                    : "bg-white/[0.024]"
                   : isDark
                   ? "bg-white/[0.015]"
                   : "bg-transparent"
@@ -368,7 +485,7 @@ export function ChessMatrixCard({ title, subtitle, description }) {
           </span>
           <span
             className={`font-mono-tech text-[9px] tracking-[0.22em] transition-colors duration-300 ${
-              hoveredIdx !== null ? "text-[#DC2626]" : "text-[#86868B]/65"
+              isUserHover ? "text-[#DC2626]" : "text-[#86868B]/75"
             }`}
           >
             {coordLabel}

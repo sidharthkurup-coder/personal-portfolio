@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+@property --orbit-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 @layer base {
   :root {
     --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -139,6 +145,134 @@
   );
 }
 
+/* Razor-thin rotating metallic + crimson perimeter beam tracer */
+@keyframes orbit-beam-spin {
+  to {
+    --orbit-angle: 360deg;
+  }
+}
+
+.orbit-beam-border {
+  padding: 1px;
+  background: conic-gradient(
+    from var(--orbit-angle),
+    transparent 0deg,
+    transparent 230deg,
+    rgba(245, 245, 247, 0.32) 285deg,
+    rgba(220, 38, 38, 0.78) 325deg,
+    rgba(245, 245, 247, 0.6) 352deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: orbit-beam-spin 7.5s linear infinite;
+}
+
+/* Volumetric diagonal museum spotlights swaying over Honours Vault */
+@keyframes vault-sway-left {
+  0%, 100% {
+    transform: rotate(-18deg) translateX(-18px);
+    opacity: 0.42;
+  }
+  50% {
+    transform: rotate(-11deg) translateX(24px);
+    opacity: 0.68;
+  }
+}
+
+@keyframes vault-sway-right {
+  0%, 100% {
+    transform: rotate(18deg) translateX(18px);
+    opacity: 0.42;
+  }
+  50% {
+    transform: rotate(11deg) translateX(-24px);
+    opacity: 0.68;
+  }
+}
+
+.vault-spotlight-left {
+  background: linear-gradient(180deg, rgba(245, 245, 247, 0.085) 0%, rgba(220, 38, 38, 0.025) 45%, transparent 100%);
+  clip-path: polygon(35% 0%, 65% 0%, 100% 100%, 0% 100%);
+  transform-origin: 50% 0%;
+  animation: vault-sway-left 11s ease-in-out infinite;
+}
+
+.vault-spotlight-right {
+  background: linear-gradient(180deg, rgba(245, 245, 247, 0.085) 0%, rgba(220, 38, 38, 0.025) 45%, transparent 100%);
+  clip-path: polygon(35% 0%, 65% 0%, 100% 100%, 0% 100%);
+  transform-origin: 50% 0%;
+  animation: vault-sway-right 13s ease-in-out infinite;
+}
+
+/* Pure monochrome metallic chrome shimmer across Hero & Finale headlines */
+@keyframes hero-chrome-shimmer {
+  0%, 65% {
+    background-position: -140% 0;
+  }
+  100% {
+    background-position: 240% 0;
+  }
+}
+
+.hero-text-shimmer {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background-image: linear-gradient(
+    110deg,
+    #f5f5f7 0%,
+    #f5f5f7 40%,
+    #ffffff 50%,
+    #b8b8c0 58%,
+    #f5f5f7 68%,
+    #f5f5f7 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: hero-chrome-shimmer 7.2s ease-in-out 2.4s infinite;
+}
+
+/* Radial burst particle animation for CopyBurstButton */
+@keyframes spark-burst {
+  0% {
+    transform: translate(-50%, -50%) rotate(var(--spark-angle)) translateX(0px) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(var(--spark-angle)) translateX(var(--spark-dist)) scale(0.2);
+    opacity: 0;
+  }
+}
+
+.copy-spark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 9999px;
+  animation: spark-burst 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Manifesto climax radial crimson shockwave ring */
+@keyframes manifesto-shockwave-kf {
+  0% {
+    transform: scale(0.42);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+.manifesto-shockwave {
+  animation: manifesto-shockwave-kf 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* Subtle travelling specular glint along the Hero crimson hairline */
 @keyframes hero-glint {
   0%, 62% {
@@ -175,6 +309,100 @@
 
 .portrait-light-sweep {
   animation: portrait-sweep 2.1s cubic-bezier(0.22, 1, 0.36, 1) 0.7s both;
+}
+
+/* Bespoke SVG schematic animations (Chapters 06 & 07) */
+@keyframes schematic-wave {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-32px);
+  }
+}
+
+.schematic-wave-shift {
+  animation: schematic-wave 2.6s linear infinite;
+}
+
+@keyframes schematic-pulse {
+  0%, 100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.schematic-pulse-line {
+  animation: schematic-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes radar-sector {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.radar-sector-sweep {
+  animation: radar-sector 4.2s linear infinite;
+}
+
+@keyframes biometric-kf {
+  0% {
+    stroke-dasharray: 72;
+    stroke-dashoffset: 72;
+    opacity: 0.4;
+  }
+  55% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dasharray: 72;
+    stroke-dashoffset: -72;
+    opacity: 0.35;
+  }
+}
+
+.biometric-trace {
+  animation: biometric-kf 2.4s ease-in-out infinite;
+}
+
+@keyframes shuttle-pulse {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.shuttle-impact-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: shuttle-pulse 1.9s ease-out infinite;
+}
+
+/* Institutional milestone flash on active bio index change */
+@keyframes milestone-flash-kf {
+  0% {
+    transform: translateX(-120%) skewX(-24deg);
+    opacity: 0.42;
+  }
+  100% {
+    transform: translateX(260%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.milestone-flash-sweep {
+  animation: milestone-flash-kf 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* Telemetry horizontal scanner hairline */
@@ -279,12 +507,30 @@
   .eq-bar-4,
   .animate-scroll-cue,
   .hero-glint-sweep,
-  .portrait-light-sweep {
+  .portrait-light-sweep,
+  .orbit-beam-border,
+  .vault-spotlight-left,
+  .vault-spotlight-right,
+  .hero-text-shimmer,
+  .copy-spark,
+  .manifesto-shockwave,
+  .schematic-wave-shift,
+  .schematic-pulse-line,
+  .radar-sector-sweep,
+  .biometric-trace,
+  .shuttle-impact-ring,
+  .milestone-flash-sweep {
     animation: none;
   }
 
   .venture-num-fill {
     background-size: 100% 100%;
     transition: none;
+  }
+
+  .hero-text-shimmer {
+    color: #f5f5f7;
+    -webkit-text-fill-color: #f5f5f7;
+    background-image: none;
   }
 }
